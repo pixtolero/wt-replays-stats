@@ -1,62 +1,10 @@
-# WT Replays Stats
+# WT Replays Stats — builds
 
-Application Windows (WPF, .NET 8) qui analyse vos replays War Thunder (`.wrpl`)
-et établit des **statistiques de matchmaking** : différence de **Battle Rating**
-entre votre ligne de formation et l'équipe ennemie, composition des équipes,
-taux de victoire, temps d'attente en file, cartes et modes joués…
+Fichiers générés automatiquement par la CI. Ne pas modifier à la main.
 
-## Fonctionnalités
+- `WtReplayStats-win-x64.zip` : exe autonome (aucune installation requise)
+- `WtReplayStats-win-x64-light.zip` : exe léger (nécessite le .NET 8 Desktop Runtime x64 : https://dotnet.microsoft.com/download/dotnet/8.0)
 
-- Scan du dossier de replays (par défaut `Documents\My Games\WarThunder\Replays`)
-- Lecture des replays client : carte, mode (AB/RB/SB), type de bataille, date,
-  joueurs, équipes, lignes de formation, kills/scores, issue du match
-- Statistiques de matchmaking :
-  - différence de BR (ennemis moyens − votre BR, et BR max ennemi)
-  - histogrammes (différence de BR, BR ennemi moyen)
-  - taux de victoire, taille des équipes, temps d'attente moyen
-  - statistiques par carte et par mode
-- Table des matchs + détail complet d'un match (joueurs, véhicules, BR)
-- Export CSV
-- Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via
-  un fichier `brdb.json` à côté de l'exécutable)
-
-## Utilisation
-
-1. Lancez `WtReplayStats.exe`
-2. Vérifiez le dossier de replays (pré-rempli), cliquez **Analyser**
-3. Consultez les onglets **Résumé**, **Matchs** et **Détails d'un match**
-
-## Compilation
-
-```
-dotnet build
-dotnet test
-dotnet publish src/WtReplayStats/WtReplayStats.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
-```
-
-La CI GitHub Actions compile, teste et publie un `.exe` autonome (artefact
-`WtReplayStats-win-x64`) à chaque push sur `main`.
-
-## Comment ça marche
-
-Les replays client `.wrpl` contiennent, après un en-tête fixe, un bloc mission
-BLK et un bloc de résultats BLK (format binaire « FAT ») avec la section
-`uiScriptsData/playersInfo` : chaque joueur y figure avec son équipe, son pays
-et sa ligne de formation. Le Battle Rating n'est pas stocké dans le replay :
-il provient de la base `brdb.json` (formule `economicRank / 3 + 1` du fichier
-`wpcost` du jeu), recalée sur la version **2.62.0.35** du datamine.
-
-## Limites
-
-- Les replays serveur (sans bloc de résultats) ne comptent que dans le total.
-- Le « résultat » (victoire/défaite) correspond au joueur qui a enregistré le replay.
-- Les BR évoluent à chaque patch : régénérez `brdb.json` (ou attendez une mise à
-  jour de l'application) pour rester exact.
-
-## Licences
-
-- Code : MIT (voir `LICENSE`)
-- Replays d'exemple (tests) : issus de
-  [wt_replay_decoder](https://github.com/llama-for3ver/wt_replay_decoder)
-- Données BR : extraites des fichiers du jeu via le datamine public de
-  [gszabi99](https://github.com/gszabi99/War-Thunder-Datamine)
+Liens directs :
+- https://github.com/pixtolero/wt-replays-stats/raw/dist/WtReplayStats-win-x64.zip
+- https://github.com/pixtolero/wt-replays-stats/raw/dist/WtReplayStats-win-x64-light.zip
