@@ -161,6 +161,11 @@ public static class BlkReader
 
         string NameOf(ulong id) => id < (ulong)names.Count ? names[(int)id] : $"?{id}";
 
+        // Les identifiants de blocs sont en base 1 (0 = racine), contrairement à ceux des paramètres.
+        string BlockNameOf(ulong id) => id == 0
+            ? "root"
+            : (id - 1 < (ulong)names.Count ? names[(int)(id - 1)] : $"?{id - 1}");
+
         BlkField GetParam(int index)
         {
             int o = index * 8;
@@ -220,7 +225,7 @@ public static class BlkReader
             int firstChild = 0;
             if (childCount > 0)
                 firstChild = (int)Uleb(blockInfo, ref bp);
-            blocks.Add((NameOf(nameId), (int)fieldCount, (int)childCount, firstChild));
+            blocks.Add((BlockNameOf(nameId), (int)fieldCount, (int)childCount, firstChild));
         }
 
         BlkBlock Build(int index)

@@ -120,7 +120,7 @@ public static class ReplayParser
             {
                 var player = new PlayerMatchInfo
                 {
-                    Name = entry.Name,
+                    Name = entry.String("name") is string n && n.Length > 0 ? n : entry.Name,
                     Id = (ulong)(entry.Long("id") ?? 0),
                     ClanTag = entry.String("clanTag") ?? "",
                     Team = (int)(entry.Long("team") ?? 0),
@@ -236,6 +236,7 @@ public static class ReplayParser
 
     public static string SessionKindName(uint sessionType) => sessionType switch
     {
+        0x00 => "Bataille aléatoire",
         0x20 => "Bataille aléatoire",
         0x3C => "Bataille aérienne (simu)",
         0x1A => "Bataille navale",
