@@ -1,0 +1,181 @@
+using WtReplayStats.Models;
+
+namespace WtReplayStats.Stats;
+
+public sealed class HistogramBin
+{
+    public double Min { get; init; }
+    public double Max { get; init; }
+    public int Count { get; set; }
+    public string Label { get; init; } = "";
+}
+
+public sealed class MapStats
+{
+    public string Map { get; init; } = "";
+    public int Matches { get; set; }
+    public int Wins { get; set; }
+    public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
+    public double? AvgBrDiff { get; set; }
+}
+
+public sealed class ModeStats
+{
+    public string Mode { get; init; } = "";
+    public int Matches { get; set; }
+    public int Wins { get; set; }
+    public double? AvgBrDiff { get; set; }
+}
+
+public sealed class AggregateStats
+{
+    public int TotalFiles { get; set; }
+    public int ParseErrors { get; set; }
+    public int ServerReplays { get; set; }
+    public int AnalysedMatches { get; set; }
+    public int MatchesWithBr { get; set; }
+    public int Wins { get; set; }
+    public int Losses { get; set; }
+    public double WinRate => Wins + Losses > 0 ? (double)Wins / (Wins + Losses) : 0;
+    public double? AvgBrDiff { get; set; }
+    public double? AvgBrDiffMax { get; set; }
+    public double? AvgEnemyBr { get; set; }
+    public double? AvgMyBr { get; set; }
+    public double? AvgEnemyTeamSize { get; set; }
+    public double? AvgWaitTimeSec { get; set; }
+    public double? MaxBrDiffSeen { get; set; }
+    public DateTime? FirstMatch { get; set; }
+    public DateTime? LastMatch { get; set; }
+    public List<HistogramBin> BrDiffHistogram { get; set; } = new();
+    public List<HistogramBin> MyBrHistogram { get; set; } = new();
+    public List<HistogramBin> EnemyBrHistogram { get; set; } = new();
+    public List<HistogramBin> TeamSizeHistogram { get; set; } = new();
+    public List<MapStats> Maps { get; set; } = new();
+    public List<ModeStats> Modes { get; set; } = new();
+}
+
+public static class StatsEngine
+{
+    public static AggregateStats Compute(IEnumerable<ReplayMatch> matches)
+    {
+        var list = matches.ToList();
+        var s = new AggregateStats
+        {
+            TotalFiles = list.Count,
+            ParseErrors = list.Count(m => m.ParseError is not null),
+            ServerReplays = list.Count(m => m.IsServerReplay),
+        };
+
+        var analysed = list.Where(m => !m.IsServerReplay && m.ParseError is null).ToList();
+        s.AnalysedMatches = analysed.Count;
+
+        var withResult = analysed.Where(m => m.StatusRaw is "success" or "fail").ToList();
+        s.Wins = withResult.Count(m => m.StatusRaw == "success");
+        s.Losses = withResult.Count(m => m.StatusRaw == "fail");
+
+        var withBr = analysed.Where(m => m.BrDiffAvg.HasValue).ToList();
+        s.MatchesWithBr = withBr.Count;
+        if (withBr.Count > 0)
+        {
+            s.AvgBrDiff = withBr.Average(m => m.BrDiffAvg!.Value);
+            s.AvgBrDiffMax = withBr.Average(m => m.BrDiffMax!.Value);
+            s.MaxBrDiffSeen = withBr.Max(m => m.BrDiffMax!.Value);
+        }
+
+        var enemyBr = analysed.Where(m => m.EnemyTeamBr?.AvgMaxBr is not null).ToList();
+        if (enemyBr.Count > 0)
+            s.AvgEnemyBr = enemyBr.Average(m => m.EnemyTeamBr!.AvgMaxBr!.Value);
+
+        var myBr = analysed.Where(m => m.MyLineupBr is not null).ToList();
+        if (myBr.Count > 0)
+            s.AvgMyBr = myBr.Average(m => m.MyLineupBr!.Value);
+
+        var teamSizes = analysed.Where(m => m.EnemyTeamBr is not null)
+            .Select(m => (double?)Math.Max(m.Team1Count, m.Team2Count))
+            .ToList();
+        if (teamSizes.Count > 0)
+            s.AvgEnemyTeamSize = teamSizes.Average();
+
+        var waits = analysed.SelectMany(m => m.Players)
+            .Where(p => p.WaitTimeSec > 0)
+            .Select(p => p.WaitTimeSec)
+            .ToList();
+        if (waits.Count > 0)
+            s.AvgWaitTimeSec = waits.Average();
+
+        var dates = analysed.Select(m => m.StartTimeUtc).OrderBy(d => d).ToList();
+        if (dates.Count > 0)
+        {
+            s.FirstMatch = dates.First();
+            s.LastMatch = dates.Last();
+        }
+
+        s.BrDiffHistogram = BuildHistogram(
+            withBr.Select(m => m.BrDiffAvg!.Value), 0.3, -3.0, 3.0);
+        s.MyBrHistogram = BuildHistogram(
+            analysed.Where(m => m.MyLineupBr.HasValue).Select(m => m.MyLineupBr!.Value), 1.0, 1.0, 15.0);
+        s.EnemyBrHistogram = BuildHistogram(
+            enemyBr.Select(m => m.EnemyTeamBr!.AvgMaxBr!.Value), 1.0, 1.0, 15.0);
+        s.TeamSizeHistogram = BuildHistogram(
+            analysed.Select(m => (double)Math.Max(m.Team1Count, m.Team2Count)), 1.0, 0, 16);
+
+        s.Maps = analysed
+            .GroupBy(m => string.IsNullOrEmpty(m.MapName) ? "?" : m.MapName)
+            .Select(g => new MapStats
+            {
+                Map = g.Key,
+                Matches = g.Count(),
+                Wins = g.Count(m => m.StatusRaw == "success"),
+                AvgBrDiff = SafeAvg(g.Where(m => m.BrDiffAvg.HasValue).Select(m => m.BrDiffAvg!.Value)),
+            })
+            .OrderByDescending(x => x.Matches)
+            .ToList();
+
+        s.Modes = analysed
+            .GroupBy(m => string.IsNullOrEmpty(m.Mode) ? "?" : m.Mode)
+            .Select(g => new ModeStats
+            {
+                Mode = g.Key,
+                Matches = g.Count(),
+                Wins = g.Count(m => m.StatusRaw == "success"),
+                AvgBrDiff = SafeAvg(g.Where(m => m.BrDiffAvg.HasValue).Select(m => m.BrDiffAvg!.Value)),
+            })
+            .OrderByDescending(x => x.Matches)
+            .ToList();
+
+        return s;
+    }
+
+    private static double? SafeAvg(IEnumerable<double> values)
+    {
+        var list = values.ToList();
+        return list.Count == 0 ? null : list.Average();
+    }
+
+    public static List<HistogramBin> BuildHistogram(IEnumerable<double> values, double step, double min, double max)
+    {
+        var bins = new List<HistogramBin>();
+        if (step <= 0)
+            return bins;
+        for (double lo = min; lo < max; lo += step)
+        {
+            double hi = Math.Min(lo + step, max);
+            bins.Add(new HistogramBin
+            {
+                Min = lo,
+                Max = hi,
+                Label = step < 1 ? FormatBr(lo) : FormatBr(lo),
+            });
+        }
+        foreach (var v in values)
+        {
+            int idx = (int)Math.Floor((v - min) / step);
+            if (idx >= 0 && idx < bins.Count)
+                bins[idx].Count++;
+        }
+        return bins;
+    }
+
+    private static string FormatBr(double v) =>
+        (Math.Round(v * 10) / 10).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+}

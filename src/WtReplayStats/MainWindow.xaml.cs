@@ -1,0 +1,345 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using WtReplayStats.Models;
+using WtReplayStats.Parsing;
+using WtReplayStats.Stats;
+
+namespace WtReplayStats;
+
+public sealed class MatchRow
+{
+    public required ReplayMatch Match { get; init; }
+    public string Date { get; init; } = "";
+    public string Map { get; init; } = "";
+    public string Mode { get; init; } = "";
+    public string SessionKind { get; init; } = "";
+    public int PlayersCount { get; init; }
+    public string MyBr { get; init; } = "";
+    public string EnemyBr { get; init; } = "";
+    public string BrDiff { get; init; } = "";
+    public string BrDiffMax { get; init; } = "";
+    public string Result { get; init; } = "";
+    public string FileName { get; init; } = "";
+}
+
+public sealed class PlayerRow
+{
+    public string Name { get; init; } = "";
+    public string Team { get; init; } = "";
+    public string Country { get; init; } = "";
+    public string Crafts { get; init; } = "";
+    public string MaxBr { get; init; } = "";
+    public int Kills { get; init; }
+    public int Deaths { get; init; }
+    public int Score { get; init; }
+    public string Wait { get; init; } = "";
+}
+
+public partial class MainWindow : Window
+{
+    private readonly BrDatabase _brDb = BrDatabase.LoadWithOverride();
+    private List<ReplayMatch> _matches = new();
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        FolderBox.Text = DefaultReplaysFolder();
+        UpdateDbInfo();
+    }
+
+    private void UpdateDbInfo()
+    {
+        AboutDbInfo.Text = $"Base Battle Rating : {_brDb.Count} véhicules (source : datamine {_brDb.SourceVersion}). " +
+                           "Une base externe « brdb.json » placée à côté de l'exécutable remplace la base intégrée.";
+    }
+
+    private static string DefaultReplaysFolder()
+    {
+        var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return Path.Combine(docs, "My Games", "WarThunder", "Replays");
+    }
+
+    private void OnBrowse(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Dossier des replays War Thunder",
+        };
+        if (Directory.Exists(FolderBox.Text))
+            dialog.InitialDirectory = FolderBox.Text;
+        if (dialog.ShowDialog(this) == true)
+            FolderBox.Text = dialog.FolderName;
+    }
+
+    private async void OnAnalyse(object sender, RoutedEventArgs e)
+    {
+        var folder = FolderBox.Text.Trim();
+        if (!Directory.Exists(folder))
+        {
+            StatusText.Text = "Dossier introuvable : " + folder;
+            return;
+        }
+
+        AnalyseButton.IsEnabled = false;
+        _matches = new List<ReplayMatch>();
+        MatchesGrid.ItemsSource = null;
+        PlayersGrid.ItemsSource = null;
+        CardsPanel.Children.Clear();
+
+        try
+        {
+            var files = Directory.EnumerateFiles(folder, "*.wrpl", SearchOption.TopDirectoryOnly).ToList();
+            StatusText.Text = $"Analyse de {files.Count} replay(s)…";
+            var progress = new Progress<(int Done, int Total, int Errors)>(p =>
+            {
+                StatusText.Text = $"Analyse de {p.Total} replay(s)… {p.Done}/{p.Total}" +
+                                  (p.Errors > 0 ? $" — {p.Errors} erreur(s)" : "");
+            });
+
+            var results = await Task.Run(() => ParseAll(files, _brDb, progress));
+            _matches = results.OrderByDescending(m => m.StartTimeUtc).ToList();
+
+            ShowMatches(_matches);
+            ShowSummary(StatsEngine.Compute(_matches));
+            StatusText.Text = $"{results.Count(m => !m.IsServerReplay)} match(s) analysé(s) sur {files.Count} fichier(s)" +
+                              (results.Count(m => m.ParseError is not null) > 0
+                                  ? $" — {results.Count(m => m.ParseError is not null)} fichier(s) en erreur"
+                                  : "");
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Erreur : " + ex.Message;
+        }
+        finally
+        {
+            AnalyseButton.IsEnabled = true;
+        }
+    }
+
+    private static List<ReplayMatch> ParseAll(List<string> files, BrDatabase brDb,
+        IProgress<(int Done, int Total, int Errors)> progress)
+    {
+        var results = new List<ReplayMatch>(files.Count);
+        var done = 0;
+        var errors = 0;
+        foreach (var file in files)
+        {
+            ReplayMatch match;
+            try
+            {
+                match = ReplayParser.ParseFile(file, brDb);
+            }
+            catch (Exception ex)
+            {
+                match = new ReplayMatch
+                {
+                    FileName = Path.GetFileName(file),
+                    FileSizeBytes = 0,
+                    IsServerReplay = true,
+                    ParseError = ex.Message,
+                };
+            }
+            results.Add(match);
+            done++;
+            if (match.ParseError is not null)
+                errors++;
+            progress.Report((done, files.Count, errors));
+        }
+        return results;
+    }
+
+    private void ShowMatches(List<ReplayMatch> matches)
+    {
+        MatchesGrid.ItemsSource = matches.Select(m => new MatchRow
+        {
+            Match = m,
+            Date = m.StartTimeUtc == default ? "" : m.StartTimeUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm"),
+            Map = string.IsNullOrEmpty(m.MapName) ? (m.ParseError is not null ? "—" : "?") : m.MapName,
+            Mode = m.ParseError is not null ? "erreur" : m.Mode,
+            SessionKind = m.IsServerReplay ? "replay serveur" : m.SessionKind,
+            PlayersCount = m.Players.Count,
+            MyBr = Fmt(m.MyLineupBr),
+            EnemyBr = Fmt(m.EnemyTeamBr?.AvgMaxBr),
+            BrDiff = FmtSigned(m.BrDiffAvg),
+            BrDiffMax = FmtSigned(m.BrDiffMax),
+            Result = m.ParseError is not null ? "—" : m.ResultLabel,
+            FileName = m.FileName,
+        }).ToList();
+    }
+
+    private static string Fmt(double? v) => v.HasValue ? v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+    private static string FmtSigned(double? v) =>
+        v.HasValue ? (v.Value >= 0 ? "+" : "") + v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+
+    private void ShowSummary(AggregateStats s)
+    {
+        CardsPanel.Children.Clear();
+        AddCard("Fichiers .wrpl", s.TotalFiles.ToString());
+        AddCard("Matchs analysés", s.AnalysedMatches.ToString());
+        AddCard("Replays serveur", s.ServerReplays.ToString());
+        AddCard("Taux de victoire", s.Wins + s.Losses > 0
+            ? $"{s.WinRate * 100:0}% ({s.Wins}V/{s.Losses}D)" : "—");
+        AddCard("Diff. BR moyenne", FmtSigned(s.AvgBrDiff));
+        AddCard("Diff. BR max moy.", FmtSigned(s.AvgBrDiffMax));
+        AddCard("Diff. BR max vue", FmtSigned(s.MaxBrDiffSeen));
+        AddCard("BR ennemi moyen", Fmt(s.AvgEnemyBr));
+        AddCard("Mon BR moyen", Fmt(s.AvgMyBr));
+        AddCard("Joueurs/équipe (moy.)", Fmt(s.AvgEnemyTeamSize));
+        AddCard("Attente en file (moy.)", s.AvgWaitTimeSec is double w ? $"{w:0}s" : "—");
+        AddCard("Période", s.FirstMatch is DateTime f && s.LastMatch is DateTime l
+            ? $"{f:dd/MM/yy} → {l:dd/MM/yy}" : "—");
+
+        BrDiffChart.Bins = s.BrDiffHistogram;
+        EnemyBrChart.Bins = s.EnemyBrHistogram;
+
+        MapsList.Items.Clear();
+        foreach (var m in s.Maps.Take(30))
+        {
+            MapsList.Items.Add($"{m.Map} — {m.Matches} match(s)" +
+                               (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : ""));
+        }
+
+        ModesList.Items.Clear();
+        foreach (var m in s.Modes)
+        {
+            ModesList.Items.Add($"{ModeLabel(m.Mode)} — {m.Matches} match(s), victoires : {m.Wins}" +
+                                (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : ""));
+        }
+
+        static string ModeLabel(string mode) => mode switch
+        {
+            "arcade" => "Arcade",
+            "realistic" => "Réaliste",
+            "hardcore" => "Simulation",
+            _ => mode,
+        };
+    }
+
+    private void AddCard(string title, string value)
+    {
+        var border = new Border
+        {
+            Style = (Style)FindResource("CardBorder"),
+            Width = 200,
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = title, Style = (Style)FindResource("CardTitle") },
+                    new TextBlock { Text = value, Style = (Style)FindResource("CardValue") },
+                },
+            },
+        };
+        CardsPanel.Children.Add(border);
+    }
+
+    private void OnMatchSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (MatchesGrid.SelectedItem is not MatchRow row || row.Match is null)
+            return;
+        var m = row.Match;
+
+        TeamSummary.Text = m.LocalTeam is int lt
+            ? $"Mon équipe ({lt}) : BR max {Fmt(m.MyTeamBr?.MaxBr)}, moyen {Fmt(m.MyTeamBr?.AvgMaxBr)}   |   " +
+              $"Ennemis : BR max {Fmt(m.EnemyTeamBr?.MaxBr)}, moyen {Fmt(m.EnemyTeamBr?.AvgMaxBr)}"
+            : "Joueur local introuvable dans ce replay — statistiques BR par équipe non disponibles.";
+
+        PlayersGrid.ItemsSource = m.Players
+            .OrderBy(p => p.Team).ThenByDescending(p => p.Score)
+            .Select(p => new PlayerRow
+            {
+                Name = string.IsNullOrEmpty(p.ClanTag) ? p.Name : $"{p.ClanTag} {p.Name}",
+                Team = p.Team.ToString(),
+                Country = p.Country,
+                Crafts = string.Join(", ", p.Crafts.Select(c =>
+                    c.Br is double br ? $"{c.Name} ({br:0.0})" : c.Name)),
+                MaxBr = Fmt(p.MaxBr),
+                Kills = p.Kills,
+                Deaths = p.Deaths,
+                Score = p.Score,
+                Wait = p.WaitTimeSec > 0 ? p.WaitTimeSec.ToString("0", CultureInfo.InvariantCulture) : "",
+            })
+            .ToList();
+
+        MatchDetails.Text = BuildDetails(m);
+    }
+
+    private static string BuildDetails(ReplayMatch m)
+    {
+        var lines = new List<string>
+        {
+            $"Fichier          : {m.FileName}",
+            $"Version replay   : {m.ReplayVersion}",
+            $"Date (UTC)       : {(m.StartTimeUtc == default ? "?" : m.StartTimeUtc.ToString("dd/MM/yyyy HH:mm:ss"))}",
+            $"Carte            : {m.MapName} ({m.Level})",
+            $"Mission          : {m.MissionPath}",
+            $"Type de bataille : {m.BattleType} / {m.BattleClass}",
+            $"Mode             : {m.Mode} — {m.SessionKind}",
+            $"Météo            : {m.Environment}, {m.Visibility}",
+            $"Véhicules permis : tanks={m.TanksAllowed}, avions={m.PlanesAllowed}, hélicos={m.HelicoptersAllowed}, navires={m.ShipsAllowed}",
+            $"Limite           : {m.TimeLimitMin} min, {m.ScoreLimit} points",
+            $"Durée jouée      : {m.TimePlayedSec:0}s",
+            $"Auteur du replay : {m.AuthorName} ({m.AuthorUserId})",
+            $"Résultat         : {m.ResultLabel} ({m.StatusRaw})",
+            $"Joueurs          : {m.Players.Count} (équipe 1 : {m.Team1Count}, équipe 2 : {m.Team2Count})",
+            $"Mon BR (ligne)   : {Fmt(m.MyLineupBr)}",
+            $"BR ennemi moyen  : {Fmt(m.EnemyTeamBr?.AvgMaxBr)} — max {Fmt(m.EnemyTeamBr?.MaxBr)}, min {Fmt(m.EnemyTeamBr?.MinBr)}",
+            $"Différence BR    : moy. {FmtSigned(m.BrDiffAvg)}, max {FmtSigned(m.BrDiffMax)}",
+            "",
+            "Joueurs :",
+        };
+        foreach (var p in m.Players.OrderBy(p => p.Team).ThenBy(p => p.Name))
+        {
+            var crafts = string.Join(", ", p.Crafts.Select(c => c.Br is double br ? $"{c.Name}({br:0.0})" : c.Name));
+            lines.Add($"  [{p.Team}] {(string.IsNullOrEmpty(p.ClanTag) ? "" : p.ClanTag + " ")}{p.Name} " +
+                      $"({p.Country}, BR max {Fmt(p.MaxBr)}) : {crafts}");
+        }
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private void OnExportCsv(object sender, RoutedEventArgs e)
+    {
+        if (_matches.Count == 0)
+        {
+            StatusText.Text = "Rien à exporter : lancez d'abord une analyse.";
+            return;
+        }
+        var dialog = new SaveFileDialog
+        {
+            Title = "Exporter les statistiques en CSV",
+            Filter = "Fichier CSV (*.csv)|*.csv",
+            FileName = "wt-replays-stats.csv",
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("date;carte;mode;type;joueurs;mon_br;br_ennemi_moy;diff_moy;diff_max;resultat;fichier");
+        foreach (var m in _matches)
+        {
+            sb.Append(m.StartTimeUtc == default ? "" : m.StartTimeUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")).Append(';');
+            sb.Append(Escape(m.MapName)).Append(';');
+            sb.Append(m.Mode).Append(';');
+            sb.Append(Escape(m.SessionKind)).Append(';');
+            sb.Append(m.Players.Count).Append(';');
+            sb.Append(CsvNum(m.MyLineupBr)).Append(';');
+            sb.Append(CsvNum(m.EnemyTeamBr?.AvgMaxBr)).Append(';');
+            sb.Append(CsvNum(m.BrDiffAvg)).Append(';');
+            sb.Append(CsvNum(m.BrDiffMax)).Append(';');
+            sb.Append(m.ResultLabel).Append(';');
+            sb.AppendLine(Escape(m.FileName));
+        }
+        File.WriteAllText(dialog.FileName, sb.ToString(), System.Text.Encoding.UTF8);
+        StatusText.Text = "Exporté : " + dialog.FileName;
+
+        static string Escape(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
+        static string CsvNum(double? v) =>
+            v.HasValue ? v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "";
+    }
+}
