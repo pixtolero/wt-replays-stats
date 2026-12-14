@@ -85,7 +85,7 @@ public class ReplayParserTests
         Assert.True(m.TimePlayedSec > 500);
 
         var me = m.Players.Single(p => p.Id == 176625161);
-        Assert.Contains(me.Crafts, c => c.Name == "caudron_cr714" && c.Br == 1.3);
+        Assert.Contains(me.Crafts, c => c.Name == "pby-5" && c.Br == 1.3);
         Assert.True(me.WaitTimeSec > 0);
     }
 
