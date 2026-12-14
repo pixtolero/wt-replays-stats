@@ -1,3 +1,4 @@
+using System.IO;
 using WtReplayStats.Models;
 using WtReplayStats.Parsing;
 using WtReplayStats.Stats;

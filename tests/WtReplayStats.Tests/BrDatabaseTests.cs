@@ -1,3 +1,4 @@
+using System.IO;
 using WtReplayStats.Parsing;
 using Xunit;
 
