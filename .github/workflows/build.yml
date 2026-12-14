@@ -58,16 +58,19 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path publish-fde/WtReplayStats.exe -DestinationPath "$env:RUNNER_TEMP\light.zip" -Force
+          $sc = Get-Item publish/WtReplayStats.exe
+          $hasFull = $sc.Length -lt 95MB
+          if ($hasFull) {
+            Compress-Archive -Path publish/WtReplayStats.exe -DestinationPath "$env:RUNNER_TEMP\full.zip" -Force
+          }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin dist --depth=1 2>$null
           if ($LASTEXITCODE -ne 0) { git checkout -B dist } else { git checkout -B dist origin/dist }
           Get-ChildItem -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
-          Compress-Archive -Path publish-fde/WtReplayStats.exe -DestinationPath WtReplayStats-win-x64-light.zip -Force
-          $sc = Get-Item publish/WtReplayStats.exe
-          if ($sc.Length -lt 95MB) {
-            Compress-Archive -Path publish/WtReplayStats.exe -DestinationPath WtReplayStats-win-x64.zip -Force
-          }
+          Move-Item "$env:RUNNER_TEMP\light.zip" WtReplayStats-win-x64-light.zip
+          if ($hasFull) { Move-Item "$env:RUNNER_TEMP\full.zip" WtReplayStats-win-x64.zip }
           $readme = @'
           # WT Replays Stats — builds
 
