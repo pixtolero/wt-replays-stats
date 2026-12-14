@@ -5,7 +5,7 @@ public sealed class CraftInfo
 {
     public required string Name { get; init; }
     public int Slot { get; init; }
-    public string? Type { get; init; }
+    public string? Type { get; set; }
     public double? Br { get; set; }
 }
 
