@@ -218,8 +218,8 @@ public class StatsEngineTests
         Assert.Equal(1, s.SquadWins);
         Assert.Equal(2, s.SoloMatches);
         Assert.Equal(0, s.SoloWins);
-        Assert.Equal(0.5, s.SoloWinRate!, 5);
-        Assert.Equal(1.0, s.SquadWinRate!, 5);
+        Assert.Equal(0.5, s.SoloWinRate!.Value, 5);
+        Assert.Equal(1.0, s.SquadWinRate!.Value, 5);
     }
 
     [Fact]
@@ -250,8 +250,8 @@ public class StatsEngineTests
         var s = StatsEngine.Compute(new[] { balanced, unbalanced });
 
         Assert.Equal(1, s.UnbalancedMatches);
-        Assert.Equal(1.3, s.AvgTeamImbalance!, 5);
-        Assert.Equal(1.3, s.MaxTeamImbalance!, 5);
+        Assert.Equal(1.3, s.AvgTeamImbalance!.Value, 5);
+        Assert.Equal(1.3, s.MaxTeamImbalance!.Value, 5);
         Assert.NotEmpty(s.TeamImbalanceHistogram);
         Assert.Equal(2, s.TeamImbalanceHistogram.Sum(b => b.Count));
     }
