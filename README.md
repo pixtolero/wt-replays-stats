@@ -46,6 +46,15 @@ et sa ligne de formation. Le Battle Rating n'est pas stocké dans le replay :
 il provient de la base `brdb.json` (formule `economicRank / 3 + 1` du fichier
 `wpcost` du jeu), recalée sur la version **2.62.0.35** du datamine.
 
+### Lire les différences de BR
+
+Les BR individuels suivent la grille du jeu (décimales `.0`, `.3`, `.7`).
+En revanche, les **différences affichées sont des moyennes** — par exemple la
+moyenne des BR max des ~16 ennemis moins votre BR — elles peuvent donc
+prendre des valeurs intermédiaires (+1.1, −0.6…) qui ne tombent pas sur la
+grille. Couleurs : **vert** = downtiered (ennemis en moyenne plus faibles),
+**rouge** = uptiered, gris = équilibré (±0.05).
+
 ## Limites
 
 - Les replays serveur (sans bloc de résultats) ne comptent que dans le total.
