@@ -185,6 +185,7 @@ public partial class MainWindow : Window
         AddCard("Replays serveur", s.ServerReplays.ToString());
         AddCard("Taux de victoire", s.Wins + s.Losses > 0
             ? $"{s.WinRate * 100:0}% ({s.Wins}V/{s.Losses}D)" : "—");
+        AddCard("Sans résultat", (s.AnalysedMatches - s.Wins - s.Losses).ToString());
         AddCard("Diff. BR moyenne", FmtSigned(s.AvgBrDiff));
         AddCard("Diff. BR max moy.", FmtSigned(s.AvgBrDiffMax));
         AddCard("Diff. BR max vue", FmtSigned(s.MaxBrDiffSeen));
@@ -226,13 +227,18 @@ public partial class MainWindow : Window
         var border = new Border
         {
             Style = (Style)FindResource("CardBorder"),
-            Width = 200,
+            MinWidth = 200,
             Child = new StackPanel
             {
                 Children =
                 {
                     new TextBlock { Text = title, Style = (Style)FindResource("CardTitle") },
-                    new TextBlock { Text = value, Style = (Style)FindResource("CardValue") },
+                    new TextBlock
+                    {
+                        Text = value,
+                        Style = (Style)FindResource("CardValue"),
+                        TextWrapping = TextWrapping.Wrap,
+                    },
                 },
             },
         };

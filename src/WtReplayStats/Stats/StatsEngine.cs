@@ -176,6 +176,11 @@ public static class StatsEngine
         return bins;
     }
 
-    private static string FormatBr(double v) =>
-        (Math.Round(v * 10) / 10).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    private static string FormatBr(double v)
+    {
+        var rounded = Math.Round(v * 10) / 10;
+        if (rounded == 0)
+            rounded = 0; // évite l'affichage « -0.0 »
+        return rounded.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    }
 }
