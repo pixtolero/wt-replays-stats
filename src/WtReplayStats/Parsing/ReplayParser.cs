@@ -127,6 +127,7 @@ public static class ReplayParser
                     Country = (entry.String("country") ?? "").Replace("country_", ""),
                     Platform = entry.String("platform") ?? "",
                     WaitTimeSec = (entry.Double("wait_time") ?? 0) / 1000.0,
+                    SquadId = entry.Long("squad") is > 0 ? (ulong)entry.Long("squad")!.Value : 0,
                 };
 
                 if (entry.Child("crafts") is { } crafts)

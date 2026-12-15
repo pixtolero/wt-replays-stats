@@ -19,10 +19,16 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
   - détection des véhicules absents de la base BR (carte + tooltip)
   - statistiques du joueur local : kills, morts, assists, score moyen, ratio K/D
     (cumulés et par match, colonne « Mon K/D » dans la table des matchs)
+  - escouades : matchs joués en escouade, taux de victoire en escouade vs solo
+    (colonnes « Escouade » dans la table des joueurs)
+  - équilibrage des équipes : écart de BR moyen entre l'équipe 1 et l'équipe 2
+    (histogramme + compteur de matchs déséquilibrés ≥ 1.0)
   - évolution cumulée des kills/morts dans le temps (courbe)
   - top joueurs (kills cumulés, tous replays) et efficacité par véhicule
   - ratio K/D par carte
 - Table des matchs + détail complet d'un match (joueurs, véhicules, BR)
+- Vérification de nouvelle version au démarrage (interroge les tags GitHub,
+  aucun envoi de données)
 - Export CSV
 - Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via
   un fichier `brdb.json` à côté de l'exécutable)

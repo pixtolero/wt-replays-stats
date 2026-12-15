@@ -42,6 +42,7 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource CardBorder}" Grid.Column="0">
                                 <StackPanel>
@@ -53,6 +54,12 @@
                                 <StackPanel>
                                     <TextBlock Text="BR moyen des équipes ennemies" Style="{StaticResource CardTitle}"/>
                                     <ctrl:HistogramChart x:Name="EnemyBrChart" Height="180" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBorder}" Grid.Column="2">
+                                <StackPanel>
+                                    <TextBlock Text="Déséquilibre équipes (BR moyen éq. 1 − éq. 2)" Style="{StaticResource CardTitle}"/>
+                                    <ctrl:HistogramChart x:Name="TeamImbalanceChart" Height="180" Margin="0,8,0,0" ColorBySign="True"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -170,6 +177,7 @@
                             <DataGridTextColumn Header="Joueur" Binding="{Binding Name}" Width="200"/>
                             <DataGridTextColumn Header="Équipe" Binding="{Binding Team}" Width="60"/>
                             <DataGridTextColumn Header="Pays" Binding="{Binding Country}" Width="80"/>
+                            <DataGridTextColumn Header="Escouade" Binding="{Binding Squad}" Width="80"/>
                             <DataGridTextColumn Header="Véhicules (BR)" Binding="{Binding Crafts}" Width="440"/>
                             <DataGridTextColumn Header="BR max" Binding="{Binding MaxBr}" Width="70"/>
                             <DataGridTextColumn Header="Kills" Binding="{Binding Kills}" Width="55"/>
@@ -213,7 +221,8 @@
                             ne comptent que dans le total. • Le « résultat » correspond au joueur qui a enregistré
                             le replay. • Les replays trop anciens peuvent ne pas contenir toutes les informations.
                         </TextBlock>
-                        <TextBlock x:Name="AboutDbInfo" TextWrapping="Wrap" Margin="0,12,0,8" Foreground="#666"/>
+                        <TextBlock x:Name="AboutVersionInfo" TextWrapping="Wrap" Margin="0,12,0,4" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="AboutDbInfo" TextWrapping="Wrap" Margin="0,4,0,8" Foreground="#666"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

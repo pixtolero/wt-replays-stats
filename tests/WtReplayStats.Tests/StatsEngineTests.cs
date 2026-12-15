@@ -162,6 +162,100 @@ public class StatsEngineTests
         Assert.Equal(1.0, bulge.Kd!.Value, 5);
     }
 
+    private static PlayerMatchInfo Player(ulong id, int team, double? br, ulong squad = 0,
+        int kills = 0, int deaths = 0) => new()
+    {
+        Name = "p" + id,
+        Id = id,
+        Team = team,
+        SquadId = squad,
+        Kills = kills,
+        Deaths = deaths,
+        Crafts = { new CraftInfo { Name = "v" + id, Br = br } },
+    };
+
+    [Fact]
+    public void SquadStats_DetectedForAuthor()
+    {
+        var inSquad = new ReplayMatch
+        {
+            FileName = "squad.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "success",
+            Players =
+            {
+                Player(42, 1, 6.0, squad: 7),
+                Player(43, 1, 6.0, squad: 7),
+                Player(44, 2, 6.0),
+            },
+        };
+        var solo = new ReplayMatch
+        {
+            FileName = "solo.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "fail",
+            Players =
+            {
+                Player(42, 1, 6.0),
+                Player(44, 2, 6.0),
+            },
+        };
+        var squadOfOne = new ReplayMatch
+        {
+            FileName = "squad1.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "success",
+            Players =
+            {
+                Player(42, 1, 6.0, squad: 9),
+                Player(44, 2, 6.0),
+            },
+        };
+
+        var s = StatsEngine.Compute(new[] { inSquad, solo, squadOfOne });
+
+        Assert.Equal(1, s.SquadMatches);
+        Assert.Equal(1, s.SquadWins);
+        Assert.Equal(2, s.SoloMatches);
+        Assert.Equal(0, s.SoloWins);
+        Assert.Equal(0.5, s.SoloWinRate!, 5);
+        Assert.Equal(1.0, s.SquadWinRate!, 5);
+    }
+
+    [Fact]
+    public void TeamImbalance_DetectedAndHistogrammed()
+    {
+        var balanced = new ReplayMatch
+        {
+            FileName = "bal.wrpl",
+            StatusRaw = "success",
+            Players =
+            {
+                Player(1, 1, 6.0),
+                Player(2, 2, 6.0),
+            },
+        };
+        var unbalanced = new ReplayMatch
+        {
+            FileName = "unbal.wrpl",
+            StatusRaw = "fail",
+            Players =
+            {
+                Player(1, 1, 6.3),
+                Player(2, 1, 6.3),
+                Player(3, 2, 5.0),
+            },
+        };
+
+        var s = StatsEngine.Compute(new[] { balanced, unbalanced });
+
+        Assert.Equal(1, s.UnbalancedMatches);
+        Assert.Equal(1.3, s.AvgTeamImbalance!, 5);
+        Assert.Equal(1.3, s.MaxTeamImbalance!, 5);
+        Assert.NotEmpty(s.TeamImbalanceHistogram);
+        Assert.Equal(2, s.TeamImbalanceHistogram.Sum(b => b.Count));
+    }
+
     [Fact]
     public void Fixtures_IdentifyLocalPlayer()
     {

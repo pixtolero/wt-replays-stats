@@ -59,6 +59,7 @@ public sealed class PlayerRow
     public string Name { get; init; } = "";
     public string Team { get; init; } = "";
     public string Country { get; init; } = "";
+    public string Squad { get; init; } = "";
     public string Crafts { get; init; } = "";
     public string MaxBr { get; init; } = "";
     public int Kills { get; init; }
@@ -86,6 +87,25 @@ public partial class MainWindow : Window
         InitializeComponent();
         FolderBox.Text = DefaultReplaysFolder();
         UpdateDbInfo();
+        _ = CheckNewVersionAsync();
+    }
+
+    private async Task CheckNewVersionAsync()
+    {
+        try
+        {
+            var latest = await Services.NewVersionCheck.LatestAsync();
+            var current = Services.NewVersionCheck.Current;
+            AboutVersionInfo.Text = latest is { } l && l > current
+                ? $"Version installée : {current} — ⚠️ nouvelle version disponible : v{l}. " +
+                  $"Téléchargez-la sur la page des releases ou sur la branche dist du dépôt."
+                : $"Version installée : {current} (à jour).";
+        }
+        catch (Exception)
+        {
+            AboutVersionInfo.Text = $"Version installée : {Services.NewVersionCheck.Current} " +
+                                    "(vérification de mise à jour indisponible : pas de connexion ?)";
+        }
     }
 
     private void UpdateDbInfo()
@@ -253,6 +273,18 @@ public partial class MainWindow : Window
         AddCard("Mes morts", s.AuthorMatches > 0 ? s.AuthorDeaths.ToString() : "—");
         AddCard("Mes assists", s.AuthorMatches > 0 ? s.AuthorAssists.ToString() : "—");
         AddCard("Mon score (moy.)", s.AuthorMatches > 0 ? s.AuthorAvgScore.ToString("0", CultureInfo.InvariantCulture) : "—");
+        AddCard("Matchs en escouade", s.SquadMatches > 0
+            ? $"{s.SquadMatches} (WR {s.SquadWinRate * 100:0}%)" : "0",
+            tooltip: "Matchs où vous êtes identifié et en escouade (≥ 2 joueurs).");
+        AddCard("WR en escouade", s.SquadMatches > 0
+            ? $"{s.SquadWinRate * 100:0}% ({s.SquadWins}V/{s.SquadMatches - s.SquadWins}D)" : "—");
+        AddCard("WR solo", s.SoloMatches > 0
+            ? $"{s.SoloWinRate * 100:0}% ({s.SoloWins}V/{s.SoloMatches - s.SoloWins}D)" : "—");
+        AddCard("Écart BR équipes (moy.)", Fmt(s.AvgTeamImbalance),
+            tooltip: "Écart absolu moyen de BR entre l'équipe 1 et l'équipe 2 (plus c'est bas, plus les équipes sont équilibrées).");
+        AddCard("Matchs déséquilibrés (≥1.0)", s.UnbalancedMatches.ToString(),
+            valueBrush: s.UnbalancedMatches > 0 ? MatchRow.UpTierBrush : null,
+            tooltip: "Matchs dont l'écart de BR moyen entre les deux équipes atteint 1.0 ou plus.");
         AddCard("Véhicules sans BR", s.UnknownCraftCount > 0 ? s.UnknownCraftCount.ToString() : "0",
             valueBrush: s.UnknownCraftCount > 0 ? MatchRow.UpTierBrush : null,
             tooltip: s.UnknownVehicles.Count > 0
@@ -263,6 +295,7 @@ public partial class MainWindow : Window
 
         BrDiffChart.Bins = s.BrDiffHistogram;
         EnemyBrChart.Bins = s.EnemyBrHistogram;
+        TeamImbalanceChart.Bins = s.TeamImbalanceHistogram;
 
         MapsList.Items.Clear();
         foreach (var m in s.Maps.Take(30))
@@ -364,6 +397,7 @@ public partial class MainWindow : Window
                 Name = string.IsNullOrEmpty(p.ClanTag) ? p.Name : $"{p.ClanTag} {p.Name}",
                 Team = p.Team.ToString(),
                 Country = p.Country,
+                Squad = p.SquadId != 0 ? p.SquadId.ToString() : "",
                 Crafts = string.Join(", ", p.Crafts.Select(c =>
                     c.Br is double br ? $"{c.Name} ({br:0.0})" : c.Name)),
                 MaxBr = Fmt(p.MaxBr),
@@ -411,6 +445,16 @@ public partial class MainWindow : Window
             "",
             "Joueurs :",
         };
+        var t1 = ReplayParser.ComputeTeamBr(m.Players, 1);
+        var t2 = ReplayParser.ComputeTeamBr(m.Players, 2);
+        if (t1.AvgMaxBr is double a1 && t2.AvgMaxBr is double a2)
+            lines.Insert(lines.Count - 3,
+                $"Écart BR équipes : {(a1 - a2).ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture)} " +
+                $"(éq. 1 moy. {Fmt(a1)} vs éq. 2 moy. {Fmt(a2)})");
+        var me = FindAuthor(m);
+        if (me is { SquadId: var sq } && sq != 0)
+            lines.Insert(lines.Count - 4,
+                $"Mon escouade     : {m.Players.Count(p => p.Team == me.Team && p.SquadId == sq)} joueur(s) (id {sq})");
         var unknown = m.Players.SelectMany(p => p.Crafts)
             .Where(c => !c.Br.HasValue)
             .Select(c => c.Name)

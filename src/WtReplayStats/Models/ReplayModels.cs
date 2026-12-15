@@ -18,6 +18,7 @@ public sealed class PlayerMatchInfo
     public int Team { get; set; }
     public string Country { get; set; } = "";
     public string Platform { get; set; } = "";
+    public ulong SquadId { get; set; }
     public double WaitTimeSec { get; set; }
     public int Kills { get; set; }
     public int Deaths { get; set; }

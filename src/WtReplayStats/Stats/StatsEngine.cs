@@ -1,6 +1,7 @@
 using System.Globalization;
 using WtReplayStats.Controls;
 using WtReplayStats.Models;
+using WtReplayStats.Parsing;
 
 namespace WtReplayStats.Stats;
 
@@ -106,6 +107,18 @@ public sealed class AggregateStats
     public List<TimeSeries>? KillDeathSeries { get; set; }
     public DateTime? TimelineFirst { get; set; }
     public DateTime? TimelineLast { get; set; }
+
+    public int SquadMatches { get; set; }
+    public int SquadWins { get; set; }
+    public double? SquadWinRate => SquadMatches > 0 ? (double)SquadWins / SquadMatches : null;
+    public int SoloMatches { get; set; }
+    public int SoloWins { get; set; }
+    public double? SoloWinRate => SoloMatches > 0 ? (double)SoloWins / SoloMatches : null;
+
+    public double? AvgTeamImbalance { get; set; }
+    public double? MaxTeamImbalance { get; set; }
+    public int UnbalancedMatches { get; set; }
+    public List<HistogramBin> TeamImbalanceHistogram { get; set; } = new();
 }
 
 public static class StatsEngine
@@ -284,6 +297,49 @@ public static class StatsEngine
             s.TimelineFirst = timeline[0].StartTimeUtc;
             s.TimelineLast = timeline[^1].StartTimeUtc;
         }
+
+        int squadMatches = 0, squadWins = 0, soloMatches = 0, soloWins = 0;
+        foreach (var m in analysed)
+        {
+            var me = m.Players.FirstOrDefault(p =>
+                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+            if (me is null)
+                continue;
+            bool win = m.StatusRaw == "success";
+            bool hasResult = m.StatusRaw is "success" or "fail";
+            int squadSize = me.SquadId != 0
+                ? m.Players.Count(p => p.Team == me.Team && p.SquadId == me.SquadId)
+                : 0;
+            if (squadSize >= 2)
+            {
+                squadMatches++;
+                if (win)
+                    squadWins++;
+            }
+            else if (hasResult)
+            {
+                soloMatches++;
+                if (win)
+                    soloWins++;
+            }
+        }
+        s.SquadMatches = squadMatches;
+        s.SquadWins = squadWins;
+        s.SoloMatches = soloMatches;
+        s.SoloWins = soloWins;
+
+        var imbalances = analysed
+            .Select(m => (T1: ReplayParser.ComputeTeamBr(m.Players, 1), T2: ReplayParser.ComputeTeamBr(m.Players, 2)))
+            .Where(t => t.T1.AvgMaxBr is double a && t.T2.AvgMaxBr is double b)
+            .Select(t => t.T1.AvgMaxBr!.Value - t.T2.AvgMaxBr!.Value)
+            .ToList();
+        if (imbalances.Count > 0)
+        {
+            s.AvgTeamImbalance = imbalances.Average(Math.Abs);
+            s.MaxTeamImbalance = imbalances.Max(Math.Abs);
+            s.UnbalancedMatches = imbalances.Count(d => Math.Abs(d) >= 1.0);
+        }
+        s.TeamImbalanceHistogram = BuildHistogram(imbalances, 0.3, -3.0, 3.0);
 
         return s;
     }
