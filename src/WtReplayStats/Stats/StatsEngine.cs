@@ -1,3 +1,4 @@
+using System.Globalization;
 using WtReplayStats.Models;
 
 namespace WtReplayStats.Stats;
@@ -64,6 +65,15 @@ public sealed class AggregateStats
     public List<DiffBucketStats> WinRateByDiff { get; set; } = new();
     public List<string> UnknownVehicles { get; set; } = new();
     public int UnknownCraftCount { get; set; }
+
+    public int AuthorMatches { get; set; }
+    public int AuthorKills { get; set; }
+    public int AuthorDeaths { get; set; }
+    public int AuthorAssists { get; set; }
+    public double AuthorAvgScore { get; set; }
+    public double? AuthorKd => AuthorDeaths > 0
+        ? (double)AuthorKills / AuthorDeaths
+        : (AuthorKills > 0 ? AuthorKills : null);
 }
 
 public static class StatsEngine
@@ -171,6 +181,18 @@ public static class StatsEngine
             .Distinct()
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
+
+        var authorPlayers = analysed
+            .Select(m => m.Players.FirstOrDefault(p =>
+                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId))
+            .Where(p => p is not null)
+            .ToList();
+        s.AuthorMatches = authorPlayers.Count;
+        s.AuthorKills = authorPlayers.Sum(p => p!.Kills);
+        s.AuthorDeaths = authorPlayers.Sum(p => p!.Deaths);
+        s.AuthorAssists = authorPlayers.Sum(p => p!.Assists);
+        if (authorPlayers.Count > 0)
+            s.AuthorAvgScore = authorPlayers.Average(p => (double)p!.Score);
 
         return s;
     }

@@ -16,6 +16,71 @@ public class StatsEngineTests
         EnemyTeamBr = enemyAvgBr is null ? null : new TeamBrStats { AvgMaxBr = enemyAvgBr },
     };
 
+    private static ReplayMatch AuthorMatch(ulong id, int kills, int deaths, int assists, int score) => new()
+    {
+        FileName = $"author_{id}.wrpl",
+        AuthorUserId = id.ToString(),
+        StatusRaw = "success",
+        Players =
+        {
+            new PlayerMatchInfo { Name = "me", Id = id, Team = 1, Kills = kills, Deaths = deaths, Assists = assists, Score = score },
+            new PlayerMatchInfo { Name = "other", Id = 999, Team = 2, Kills = 10, Deaths = 1, Score = 9999 },
+        },
+    };
+
+    [Fact]
+    public void AuthorStats_AggregatesKd()
+    {
+        var s = StatsEngine.Compute(new[]
+        {
+            AuthorMatch(42, 5, 2, 3, 1000),
+            AuthorMatch(42, 2, 0, 1, 500),
+            AuthorMatch(42, 9, 3, 0, 1500),
+        });
+
+        Assert.Equal(3, s.AuthorMatches);
+        Assert.Equal(16, s.AuthorKills);
+        Assert.Equal(5, s.AuthorDeaths);
+        Assert.Equal(4, s.AuthorAssists);
+        Assert.Equal(1000, s.AuthorAvgScore, 1);
+        Assert.Equal(3.2, s.AuthorKd!, 5);
+    }
+
+    [Fact]
+    public void AuthorStats_IgnoresMatchesWithoutLocalPlayer()
+    {
+        var m = AuthorMatch(42, 5, 2, 3, 1000);
+        var withoutMe = new ReplayMatch
+        {
+            FileName = "ghost.wrpl",
+            AuthorUserId = "4242",
+            StatusRaw = "success",
+            Players = { new PlayerMatchInfo { Name = "other", Id = 999, Team = 1, Kills = 10, Deaths = 0, Score = 5 } },
+        };
+
+        var s = StatsEngine.Compute(new[] { m, withoutMe });
+
+        Assert.Equal(1, s.AuthorMatches);
+        Assert.Equal(5, s.AuthorKills);
+        Assert.Equal(2, s.AuthorDeaths);
+        Assert.Equal(2.5, s.AuthorKd!, 5);
+    }
+
+    [Fact]
+    public void Fixtures_IdentifyLocalPlayer()
+    {
+        var db = BrDatabase.LoadDefault();
+        var matches = new[]
+        {
+            ReplayParser.ParseFile(Path.Combine(AppContext.BaseDirectory, "Fixtures", "client_1.wrpl"), db),
+            ReplayParser.ParseFile(Path.Combine(AppContext.BaseDirectory, "Fixtures", "client_2.wrpl"), db),
+        };
+        var s = StatsEngine.Compute(matches);
+        Assert.Equal(2, s.AuthorMatches);
+        Assert.True(s.AuthorKills + s.AuthorDeaths > 0);
+        Assert.NotNull(s.AuthorKd);
+    }
+
     [Fact]
     public void WinRateByDiff_AssignsBuckets()
     {

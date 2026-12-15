@@ -17,6 +17,8 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
   - taux de victoire par écart de BR (par tranches : gros downtier → gros uptier)
   - statistiques par carte et par mode
   - détection des véhicules absents de la base BR (carte + tooltip)
+  - statistiques du joueur local : kills, morts, assists, score moyen, ratio K/D
+    (cumulés et par match, colonne « Mon K/D » dans la table des matchs)
 - Table des matchs + détail complet d'un match (joueurs, véhicules, BR)
 - Export CSV
 - Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via

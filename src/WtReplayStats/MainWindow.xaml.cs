@@ -36,6 +36,7 @@ public sealed class MatchRow
     public string EnemyBr { get; init; } = "";
     public string BrDiff { get; init; } = "";
     public string BrDiffMax { get; init; } = "";
+    public string AuthorKd { get; init; } = "";
     public string Result { get; init; } = "";
     public string FileName { get; init; } = "";
     public double? BrDiffValue { get; init; }
@@ -202,6 +203,7 @@ public partial class MainWindow : Window
             EnemyBr = Fmt(m.EnemyTeamBr?.AvgMaxBr),
             BrDiff = FmtSigned(m.BrDiffAvg),
             BrDiffMax = FmtSigned(m.BrDiffMax),
+            AuthorKd = FmtKd(FindAuthor(m)),
             BrDiffValue = m.BrDiffAvg,
             BrDiffMaxValue = m.BrDiffMax,
             Result = m.ParseError is not null ? "—" : m.ResultLabel,
@@ -212,6 +214,18 @@ public partial class MainWindow : Window
     private static string Fmt(double? v) => v.HasValue ? v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
     private static string FmtSigned(double? v) =>
         v.HasValue ? (v.Value >= 0 ? "+" : "") + v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+
+    internal static PlayerMatchInfo? FindAuthor(ReplayMatch m) =>
+        m.Players.FirstOrDefault(p => p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+
+    internal static string FmtKd(PlayerMatchInfo? p)
+    {
+        if (p is null || (p.Kills == 0 && p.Deaths == 0))
+            return "—";
+        if (p.Deaths == 0)
+            return "∞";
+        return ((double)p.Kills / p.Deaths).ToString("0.00", CultureInfo.InvariantCulture);
+    }
 
     private void ShowSummary(AggregateStats s)
     {
@@ -229,6 +243,16 @@ public partial class MainWindow : Window
         AddCard("Mon BR moyen", Fmt(s.AvgMyBr));
         AddCard("Joueurs/équipe (moy.)", Fmt(s.AvgEnemyTeamSize));
         AddCard("Attente en file (moy.)", s.AvgWaitTimeSec is double w ? $"{w:0}s" : "—");
+        AddCard("Mon ratio K/D", s.AuthorMatches > 0
+            ? FmtKd(new PlayerMatchInfo { Name = "me", Kills = s.AuthorKills, Deaths = s.AuthorDeaths })
+            : "—",
+            tooltip: s.AuthorMatches > 0
+                ? $"{s.AuthorKills} kills / {s.AuthorDeaths} morts sur {s.AuthorMatches} match(s) où vous êtes identifié"
+                : "Aucun match où le joueur local est identifié");
+        AddCard("Mes kills", s.AuthorMatches > 0 ? s.AuthorKills.ToString() : "—");
+        AddCard("Mes morts", s.AuthorMatches > 0 ? s.AuthorDeaths.ToString() : "—");
+        AddCard("Mes assists", s.AuthorMatches > 0 ? s.AuthorAssists.ToString() : "—");
+        AddCard("Mon score (moy.)", s.AuthorMatches > 0 ? s.AuthorAvgScore.ToString("0", CultureInfo.InvariantCulture) : "—");
         AddCard("Véhicules sans BR", s.UnknownCraftCount > 0 ? s.UnknownCraftCount.ToString() : "0",
             valueBrush: s.UnknownCraftCount > 0 ? MatchRow.UpTierBrush : null,
             tooltip: s.UnknownVehicles.Count > 0
@@ -330,6 +354,15 @@ public partial class MainWindow : Window
         MatchDetails.Text = BuildDetails(m);
     }
 
+    private static string AuthorLine(ReplayMatch m)
+    {
+        var me = FindAuthor(m);
+        if (me is null)
+            return "Mon score        : joueur local non identifié";
+        return $"Mon score        : {me.Kills} kill(s), {me.Deaths} mort(s), {me.Assists} assist(s), " +
+               $"score {me.Score} — K/D {FmtKd(me)}";
+    }
+
     private static string BuildDetails(ReplayMatch m)
     {
         var lines = new List<string>
@@ -348,6 +381,7 @@ public partial class MainWindow : Window
             $"Auteur du replay : {m.AuthorName} ({m.AuthorUserId})",
             $"Résultat         : {m.ResultLabel} ({m.StatusRaw})",
             $"Joueurs          : {m.Players.Count} (équipe 1 : {m.Team1Count}, équipe 2 : {m.Team2Count})",
+            AuthorLine(m),
             $"Mon BR (ligne)   : {Fmt(m.MyLineupBr)}",
             $"BR ennemi moyen  : {Fmt(m.EnemyTeamBr?.AvgMaxBr)} — max {Fmt(m.EnemyTeamBr?.MaxBr)}, min {Fmt(m.EnemyTeamBr?.MinBr)}",
             $"Différence BR    : moy. {FmtSigned(m.BrDiffAvg)}, max {FmtSigned(m.BrDiffMax)}",
@@ -388,9 +422,10 @@ public partial class MainWindow : Window
             return;
 
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("date;carte;mode;type;joueurs;mon_br;br_ennemi_moy;diff_moy;diff_max;resultat;fichier");
+        sb.AppendLine("date;carte;mode;type;joueurs;mon_br;br_ennemi_moy;diff_moy;diff_max;mes_kills;mes_morts;mon_kd;resultat;fichier");
         foreach (var m in _matches)
         {
+            var me = FindAuthor(m);
             sb.Append(m.StartTimeUtc == default ? "" : m.StartTimeUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")).Append(';');
             sb.Append(Escape(m.MapName)).Append(';');
             sb.Append(m.Mode).Append(';');
@@ -400,6 +435,9 @@ public partial class MainWindow : Window
             sb.Append(CsvNum(m.EnemyTeamBr?.AvgMaxBr)).Append(';');
             sb.Append(CsvNum(m.BrDiffAvg)).Append(';');
             sb.Append(CsvNum(m.BrDiffMax)).Append(';');
+            sb.Append(me?.Kills.ToString() ?? "").Append(';');
+            sb.Append(me?.Deaths.ToString() ?? "").Append(';');
+            sb.Append(me is null ? "" : FmtKd(me).Replace("∞", "inf")).Append(';');
             sb.Append(m.ResultLabel).Append(';');
             sb.AppendLine(Escape(m.FileName));
         }

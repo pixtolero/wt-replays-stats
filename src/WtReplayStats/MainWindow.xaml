@@ -134,6 +134,7 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Résultat" Binding="{Binding Result}" Width="80"/>
+                            <DataGridTextColumn Header="Mon K/D" Binding="{Binding AuthorKd}" Width="75"/>
                             <DataGridTextColumn Header="Fichier" Binding="{Binding FileName}" Width="240"/>
                         </DataGrid.Columns>
                     </DataGrid>
