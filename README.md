@@ -19,6 +19,9 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
   - détection des véhicules absents de la base BR (carte + tooltip)
   - statistiques du joueur local : kills, morts, assists, score moyen, ratio K/D
     (cumulés et par match, colonne « Mon K/D » dans la table des matchs)
+  - évolution cumulée des kills/morts dans le temps (courbe)
+  - top joueurs (kills cumulés, tous replays) et efficacité par véhicule
+  - ratio K/D par carte
 - Table des matchs + détail complet d'un match (joueurs, véhicules, BR)
 - Export CSV
 - Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via
@@ -29,6 +32,15 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
 1. Lancez `WtReplayStats.exe`
 2. Vérifiez le dossier de replays (pré-rempli), cliquez **Analyser**
 3. Consultez les onglets **Résumé**, **Matchs** et **Détails d'un match**
+
+## Téléchargement
+
+Une version compilée est publiée sur la branche `dist` :
+
+- [WtReplayStats-win-x64.zip](https://github.com/pixtolero/wt-replays-stats/raw/dist/WtReplayStats-win-x64.zip) —
+  autonome (~61 Mo, aucun .NET à installer)
+- [WtReplayStats-win-x64-light.zip](https://github.com/pixtolero/wt-replays-stats/raw/dist/WtReplayStats-win-x64-light.zip) —
+  léger (nécessite le runtime .NET 8 Desktop)
 
 ## Compilation
 

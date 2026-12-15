@@ -1,4 +1,5 @@
 using System.Globalization;
+using WtReplayStats.Controls;
 using WtReplayStats.Models;
 
 namespace WtReplayStats.Stats;
@@ -18,6 +19,9 @@ public sealed class MapStats
     public int Wins { get; set; }
     public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
     public double? AvgBrDiff { get; set; }
+    public int Kills { get; set; }
+    public int Deaths { get; set; }
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
 }
 
 public sealed class ModeStats
@@ -35,6 +39,28 @@ public sealed class DiffBucketStats
     public int Matches { get; set; }
     public int Wins { get; set; }
     public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
+}
+
+public sealed class PlayerStats
+{
+    public string Name { get; init; } = "";
+    public string ClanTag { get; init; } = "";
+    public int Matches { get; set; }
+    public int Kills { get; set; }
+    public int Deaths { get; set; }
+    public int Assists { get; set; }
+    public double AvgScore { get; set; }
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+}
+
+public sealed class VehicleStats
+{
+    public string Vehicle { get; init; } = "";
+    public int Matches { get; set; }
+    public int Kills { get; set; }
+    public int Deaths { get; set; }
+    public double AvgScore { get; set; }
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
 }
 
 public sealed class AggregateStats
@@ -74,6 +100,12 @@ public sealed class AggregateStats
     public double? AuthorKd => AuthorDeaths > 0
         ? (double)AuthorKills / AuthorDeaths
         : (AuthorKills > 0 ? AuthorKills : null);
+
+    public List<PlayerStats> TopPlayers { get; set; } = new();
+    public List<VehicleStats> Vehicles { get; set; } = new();
+    public List<TimeSeries>? KillDeathSeries { get; set; }
+    public DateTime? TimelineFirst { get; set; }
+    public DateTime? TimelineLast { get; set; }
 }
 
 public static class StatsEngine
@@ -152,6 +184,8 @@ public static class StatsEngine
                 Matches = g.Count(),
                 Wins = g.Count(m => m.StatusRaw == "success"),
                 AvgBrDiff = SafeAvg(g.Where(m => m.BrDiffAvg.HasValue).Select(m => m.BrDiffAvg!.Value)),
+                Kills = g.Sum(m => m.Players.Sum(p => p.Kills)),
+                Deaths = g.Sum(m => m.Players.Sum(p => p.Deaths)),
             })
             .OrderByDescending(x => x.Matches)
             .ToList();
@@ -193,6 +227,63 @@ public static class StatsEngine
         s.AuthorAssists = authorPlayers.Sum(p => p!.Assists);
         if (authorPlayers.Count > 0)
             s.AuthorAvgScore = authorPlayers.Average(p => (double)p!.Score);
+
+        s.TopPlayers = analysed.SelectMany(m => m.Players)
+            .GroupBy(p => p.Id != 0 ? "id:" + p.Id : "name:" + p.Name)
+            .Select(g => new PlayerStats
+            {
+                Name = g.First().Name,
+                ClanTag = g.First().ClanTag,
+                Matches = g.Count(),
+                Kills = g.Sum(p => p.Kills),
+                Deaths = g.Sum(p => p.Deaths),
+                Assists = g.Sum(p => p.Assists),
+                AvgScore = g.Average(p => (double)p.Score),
+            })
+            .OrderByDescending(p => p.Kills)
+            .ToList();
+
+        s.Vehicles = analysed.SelectMany(m => m.Players.SelectMany(p => p.Crafts.Select(c => (Player: p, Craft: c))))
+            .GroupBy(t => t.Craft.Name)
+            .Select(g => new VehicleStats
+            {
+                Vehicle = g.Key,
+                Matches = g.Count(),
+                Kills = g.Sum(t => t.Player.Kills),
+                Deaths = g.Sum(t => t.Player.Deaths),
+                AvgScore = g.Average(t => (double)t.Player.Score),
+            })
+            .OrderByDescending(v => v.Matches)
+            .ThenBy(v => v.Vehicle, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var timeline = analysed
+            .Where(m => m.StartTimeUtc != default)
+            .Select(m => (m.StartTimeUtc, Me: m.Players.FirstOrDefault(p =>
+                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId)))
+            .Where(t => t.Me is not null)
+            .OrderBy(t => t.StartTimeUtc)
+            .ToList();
+        if (timeline.Count > 0)
+        {
+            int ck = 0, cd = 0;
+            var kills = new List<double>(timeline.Count);
+            var deaths = new List<double>(timeline.Count);
+            foreach (var t in timeline)
+            {
+                ck += t.Me!.Kills;
+                cd += t.Me!.Deaths;
+                kills.Add(ck);
+                deaths.Add(cd);
+            }
+            s.KillDeathSeries = new List<TimeSeries>
+            {
+                new() { Label = "Kills cumulés", Color = System.Windows.Media.Color.FromRgb(0x1E, 0x8E, 0x3E), Values = kills },
+                new() { Label = "Morts cumulées", Color = System.Windows.Media.Color.FromRgb(0xD9, 0x30, 0x25), Values = deaths },
+            };
+            s.TimelineFirst = timeline[0].StartTimeUtc;
+            s.TimelineLast = timeline[^1].StartTimeUtc;
+        }
 
         return s;
     }

@@ -268,7 +268,8 @@ public partial class MainWindow : Window
         foreach (var m in s.Maps.Take(30))
         {
             MapsList.Items.Add($"{m.Map} — {m.Matches} match(s)" +
-                               (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : ""));
+                               (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : "") +
+                               (m.Kd is double kd ? $", K/D {kd:0.00} ({m.Kills}/{m.Deaths})" : ""));
         }
 
         ModesList.Items.Clear();
@@ -286,6 +287,28 @@ public partial class MainWindow : Window
             Wins = b.Wins,
             WinRateText = b.Matches > 0 ? $"{b.WinRate * 100:0}% ({b.Wins}/{b.Matches})" : "—",
         }).ToList();
+
+        KillDeathChart.Series = s.KillDeathSeries;
+        KillDeathChart.LeftLabel = s.TimelineFirst is DateTime f ? f.ToString("dd/MM/yy") : "";
+        KillDeathChart.RightLabel = s.TimelineLast is DateTime l ? l.ToString("dd/MM/yy") : "";
+
+        TopPlayersList.Items.Clear();
+        foreach (var p in s.TopPlayers.Take(15))
+        {
+            TopPlayersList.Items.Add(
+                $"{(string.IsNullOrEmpty(p.ClanTag) ? "" : "[" + p.ClanTag + "] ")}{p.Name} — " +
+                $"{p.Kills} kill(s) / {p.Deaths} mort(s)" +
+                (p.Kd is double kd ? $", K/D {kd:0.00}" : "") +
+                $", {p.Matches} match(s)");
+        }
+
+        VehiclesList.Items.Clear();
+        foreach (var v in s.Vehicles.Take(15))
+        {
+            VehiclesList.Items.Add($"{v.Vehicle} — {v.Matches} ligne(s)" +
+                                   (v.Kd is double kd ? $", K/D {kd:0.00} ({v.Kills}/{v.Deaths})" : "") +
+                                   $", score moy. {v.AvgScore:0}");
+        }
 
         static string ModeLabel(string mode) => mode switch
         {

@@ -67,6 +67,102 @@ public class StatsEngineTests
     }
 
     [Fact]
+    public void TopPlayers_RanksByKillsAcrossMatches()
+    {
+        var s = StatsEngine.Compute(new[]
+        {
+            AuthorMatch(42, 5, 2, 3, 1000),
+            AuthorMatch(42, 2, 0, 1, 500),
+        });
+
+        Assert.Equal(2, s.TopPlayers.Count);
+        var me = s.TopPlayers.Single(p => p.Name == "me");
+        Assert.Equal(7, me.Kills);
+        Assert.Equal(2, me.Deaths);
+        Assert.Equal(2, me.Matches);
+        Assert.Equal(750, me.AvgScore, 1);
+        var other = s.TopPlayers.Single(p => p.Name == "other");
+        Assert.Equal(20, other.Kills);
+        Assert.Equal(2, other.Matches);
+        Assert.True(s.TopPlayers[0].Kills >= s.TopPlayers[1].Kills);
+    }
+
+    [Fact]
+    public void Vehicles_AggregatePerCraft()
+    {
+        var m = Match(6.0, 6.0, "success");
+        m.Players.Add(new PlayerMatchInfo
+        {
+            Name = "a",
+            Id = 1,
+            Team = 1,
+            Kills = 4,
+            Deaths = 2,
+            Score = 800,
+            Crafts = { new CraftInfo { Name = "us_m18_hellcat", Br = 6.0 }, new CraftInfo { Name = "p-47d", Br = 5.0 } },
+        });
+        m.Players.Add(new PlayerMatchInfo
+        {
+            Name = "b",
+            Id = 2,
+            Team = 2,
+            Kills = 1,
+            Deaths = 3,
+            Score = 200,
+            Crafts = { new CraftInfo { Name = "us_m18_hellcat", Br = 6.0 } },
+        });
+
+        var s = StatsEngine.Compute(new[] { m });
+
+        var hellcat = s.Vehicles.Single(v => v.Vehicle == "us_m18_hellcat");
+        Assert.Equal(2, hellcat.Matches);
+        Assert.Equal(5, hellcat.Kills);
+        Assert.Equal(5, hellcat.Deaths);
+        Assert.Equal(1.0, hellcat.Kd!.Value, 5);
+        var p47 = s.Vehicles.Single(v => v.Vehicle == "p-47d");
+        Assert.Equal(1, p47.Matches);
+        Assert.Equal(4, p47.Kills);
+        Assert.Equal(2, p47.Deaths);
+    }
+
+    [Fact]
+    public void KillDeathSeries_CumulativeOverTime()
+    {
+        var early = AuthorMatch(42, 2, 1, 0, 100);
+        var late = AuthorMatch(42, 3, 2, 0, 200);
+        early = early with { StartTimeUtc = new DateTime(2025, 1, 1, 12, 0, 0, DateTimeKind.Utc) };
+        late = late with { StartTimeUtc = new DateTime(2025, 2, 1, 12, 0, 0, DateTimeKind.Utc) };
+        var outOfOrder = new List<ReplayMatch> { late, early };
+
+        var s = StatsEngine.Compute(outOfOrder);
+
+        Assert.NotNull(s.KillDeathSeries);
+        Assert.Equal(2, s.KillDeathSeries!.Count);
+        var kills = s.KillDeathSeries.Single(t => t.Label == "Kills cumulés").Values;
+        Assert.Equal(new[] { 2.0, 5.0 }, kills);
+        var deaths = s.KillDeathSeries.Single(t => t.Label == "Morts cumulées").Values;
+        Assert.Equal(new[] { 1.0, 3.0 }, deaths);
+        Assert.Equal(early.StartTimeUtc, s.TimelineFirst);
+        Assert.Equal(late.StartTimeUtc, s.TimelineLast);
+    }
+
+    [Fact]
+    public void Maps_IncludeKd()
+    {
+        var m = Match(6.0, 6.0, "success");
+        m.Players.Add(new PlayerMatchInfo { Name = "a", Id = 1, Team = 1, Kills = 4, Deaths = 2 });
+        m.Players.Add(new PlayerMatchInfo { Name = "b", Id = 2, Team = 2, Kills = 1, Deaths = 3 });
+        m = m with { MapName = "Bulge" };
+
+        var s = StatsEngine.Compute(new[] { m });
+
+        var bulge = s.Maps.Single(x => x.Map == "Bulge");
+        Assert.Equal(5, bulge.Kills);
+        Assert.Equal(5, bulge.Deaths);
+        Assert.Equal(1.0, bulge.Kd!.Value, 5);
+    }
+
+    [Fact]
     public void Fixtures_IdentifyLocalPlayer()
     {
         var db = BrDatabase.LoadDefault();
