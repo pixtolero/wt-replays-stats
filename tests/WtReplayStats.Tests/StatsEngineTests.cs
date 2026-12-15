@@ -43,7 +43,7 @@ public class StatsEngineTests
         Assert.Equal(5, s.AuthorDeaths);
         Assert.Equal(4, s.AuthorAssists);
         Assert.Equal(1000, s.AuthorAvgScore, 1);
-        Assert.Equal(3.2, s.AuthorKd!, 5);
+        Assert.Equal(3.2, s.AuthorKd!.Value, 5);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class StatsEngineTests
         Assert.Equal(1, s.AuthorMatches);
         Assert.Equal(5, s.AuthorKills);
         Assert.Equal(2, s.AuthorDeaths);
-        Assert.Equal(2.5, s.AuthorKd!, 5);
+        Assert.Equal(2.5, s.AuthorKd!.Value, 5);
     }
 
     [Fact]
