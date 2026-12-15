@@ -88,10 +88,13 @@ public static class StatsEngine
         var withBr = analysed.Where(m => m.BrDiffAvg.HasValue).ToList();
         s.MatchesWithBr = withBr.Count;
         if (withBr.Count > 0)
-        {
             s.AvgBrDiff = withBr.Average(m => m.BrDiffAvg!.Value);
-            s.AvgBrDiffMax = withBr.Average(m => m.BrDiffMax!.Value);
-            s.MaxBrDiffSeen = withBr.Max(m => m.BrDiffMax!.Value);
+
+        var diffsMax = withBr.Where(m => m.BrDiffMax.HasValue).Select(m => m.BrDiffMax!.Value).ToList();
+        if (diffsMax.Count > 0)
+        {
+            s.AvgBrDiffMax = diffsMax.Average();
+            s.MaxBrDiffSeen = diffsMax.Max();
         }
 
         var enemyBr = analysed.Where(m => m.EnemyTeamBr?.AvgMaxBr is not null).ToList();
