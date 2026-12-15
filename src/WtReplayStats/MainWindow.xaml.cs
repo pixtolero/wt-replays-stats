@@ -289,8 +289,8 @@ public partial class MainWindow : Window
         }).ToList();
 
         KillDeathChart.Series = s.KillDeathSeries;
-        KillDeathChart.LeftLabel = s.TimelineFirst is DateTime f ? f.ToString("dd/MM/yy") : "";
-        KillDeathChart.RightLabel = s.TimelineLast is DateTime l ? l.ToString("dd/MM/yy") : "";
+        KillDeathChart.LeftLabel = s.TimelineFirst is DateTime tf ? tf.ToString("dd/MM/yy") : "";
+        KillDeathChart.RightLabel = s.TimelineLast is DateTime tl ? tl.ToString("dd/MM/yy") : "";
 
         TopPlayersList.Items.Clear();
         foreach (var p in s.TopPlayers.Take(15))
