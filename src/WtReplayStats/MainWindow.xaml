@@ -46,7 +46,7 @@
                             <Border Style="{StaticResource CardBorder}" Grid.Column="0">
                                 <StackPanel>
                                     <TextBlock Text="Différence de BR (ennemis moyens − mon BR)" Style="{StaticResource CardTitle}"/>
-                                    <ctrl:HistogramChart x:Name="BrDiffChart" Height="180" Margin="0,8,0,0"/>
+                                    <ctrl:HistogramChart x:Name="BrDiffChart" Height="180" Margin="0,8,0,0" ColorBySign="True"/>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource CardBorder}" Grid.Column="1">
@@ -95,8 +95,22 @@
                             <DataGridTextColumn Header="Joueurs" Binding="{Binding PlayersCount}" Width="70"/>
                             <DataGridTextColumn Header="Mon BR" Binding="{Binding MyBr}" Width="70"/>
                             <DataGridTextColumn Header="BR ennemi moy." Binding="{Binding EnemyBr}" Width="110"/>
-                            <DataGridTextColumn Header="Diff. moy." Binding="{Binding BrDiff}" Width="80"/>
-                            <DataGridTextColumn Header="Diff. max" Binding="{Binding BrDiffMax}" Width="80"/>
+                            <DataGridTemplateColumn Header="Diff. moy." Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding BrDiff}" Foreground="{Binding BrDiffBrush}"
+                                                   VerticalAlignment="Center" Margin="4,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Diff. max" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding BrDiffMax}" Foreground="{Binding BrDiffMaxBrush}"
+                                                   VerticalAlignment="Center" Margin="4,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Résultat" Binding="{Binding Result}" Width="80"/>
                             <DataGridTextColumn Header="Fichier" Binding="{Binding FileName}" Width="240"/>
                         </DataGrid.Columns>

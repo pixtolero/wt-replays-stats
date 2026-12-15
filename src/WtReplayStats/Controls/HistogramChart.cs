@@ -28,6 +28,39 @@ public class HistogramChart : FrameworkElement
         set => SetValue(BarColorProperty, value);
     }
 
+    /// <summary>Colore les barres selon le signe : vert (négatif) / rouge (positif).</summary>
+    public static readonly DependencyProperty ColorBySignProperty =
+        DependencyProperty.Register(nameof(ColorBySign), typeof(bool), typeof(HistogramChart),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public bool ColorBySign
+    {
+        get => (bool)GetValue(ColorBySignProperty);
+        set => SetValue(ColorBySignProperty, value);
+    }
+
+    private static readonly SolidColorBrush DownTierBrush = Frozen(Color.FromRgb(0x1E, 0x8E, 0x3E));
+    private static readonly SolidColorBrush UpTierBrush = Frozen(Color.FromRgb(0xD9, 0x30, 0x25));
+    private static readonly SolidColorBrush NeutralBinBrush = Frozen(Color.FromRgb(0x55, 0x55, 0x55));
+
+    private static SolidColorBrush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    private SolidColorBrush BarBrushFor(WtReplayStats.Stats.HistogramBin bin, SolidColorBrush defaultBrush)
+    {
+        if (!ColorBySign)
+            return defaultBrush;
+        if (bin.Max <= 0.0001)
+            return DownTierBrush;
+        if (bin.Min >= -0.0001)
+            return UpTierBrush;
+        return NeutralBinBrush;
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var bins = Bins;
@@ -67,7 +100,7 @@ public class HistogramChart : FrameworkElement
             var bin = bins[i];
             var rect = new Rect(i * barW + 1, h - labelHeight - 1 - plotHeight * bin.Count / maxCount,
                 Math.Max(1, barW - 2), plotHeight * bin.Count / maxCount);
-            dc.DrawRectangle(bin.Count > 0 ? barBrush : emptyBinBrush, null, rect);
+            dc.DrawRectangle(bin.Count > 0 ? BarBrushFor(bin, barBrush) : emptyBinBrush, null, rect);
 
             if (bin.Count > 0)
             {

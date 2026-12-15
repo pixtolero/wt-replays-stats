@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using WtReplayStats.Models;
 using WtReplayStats.Parsing;
@@ -14,6 +15,17 @@ namespace WtReplayStats;
 
 public sealed class MatchRow
 {
+    private static readonly SolidColorBrush DownTierBrush = Frozen(Color.FromRgb(0x1E, 0x8E, 0x3E));
+    private static readonly SolidColorBrush UpTierBrush = Frozen(Color.FromRgb(0xD9, 0x30, 0x25));
+    private static readonly SolidColorBrush BalancedBrush = Frozen(Color.FromRgb(0x55, 0x55, 0x55));
+
+    private static SolidColorBrush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
     public required ReplayMatch Match { get; init; }
     public string Date { get; init; } = "";
     public string Map { get; init; } = "";
@@ -26,6 +38,19 @@ public sealed class MatchRow
     public string BrDiffMax { get; init; } = "";
     public string Result { get; init; } = "";
     public string FileName { get; init; } = "";
+    public double? BrDiffValue { get; init; }
+    public double? BrDiffMaxValue { get; init; }
+
+    public Brush BrDiffBrush => DiffBrush(BrDiffValue);
+    public Brush BrDiffMaxBrush => DiffBrush(BrDiffMaxValue);
+
+    /// <summary>Vert = downtiered (ennemis plus faibles), rouge = uptiered.</summary>
+    public static Brush DiffBrush(double? diff)
+    {
+        if (diff is null || Math.Abs(diff.Value) < 0.05)
+            return BalancedBrush;
+        return diff.Value < 0 ? DownTierBrush : UpTierBrush;
+    }
 }
 
 public sealed class PlayerRow
@@ -168,6 +193,8 @@ public partial class MainWindow : Window
             EnemyBr = Fmt(m.EnemyTeamBr?.AvgMaxBr),
             BrDiff = FmtSigned(m.BrDiffAvg),
             BrDiffMax = FmtSigned(m.BrDiffMax),
+            BrDiffValue = m.BrDiffAvg,
+            BrDiffMaxValue = m.BrDiffMax,
             Result = m.ParseError is not null ? "—" : m.ResultLabel,
             FileName = m.FileName,
         }).ToList();
@@ -186,9 +213,9 @@ public partial class MainWindow : Window
         AddCard("Taux de victoire", s.Wins + s.Losses > 0
             ? $"{s.WinRate * 100:0}% ({s.Wins}V/{s.Losses}D)" : "—");
         AddCard("Sans résultat", (s.AnalysedMatches - s.Wins - s.Losses).ToString());
-        AddCard("Diff. BR moyenne", FmtSigned(s.AvgBrDiff));
-        AddCard("Diff. BR max moy.", FmtSigned(s.AvgBrDiffMax));
-        AddCard("Diff. BR max vue", FmtSigned(s.MaxBrDiffSeen));
+        AddCard("Diff. BR moyenne", FmtSigned(s.AvgBrDiff), MatchRow.DiffBrush(s.AvgBrDiff));
+        AddCard("Diff. BR max moy.", FmtSigned(s.AvgBrDiffMax), MatchRow.DiffBrush(s.AvgBrDiffMax));
+        AddCard("Diff. BR max vue", FmtSigned(s.MaxBrDiffSeen), MatchRow.DiffBrush(s.MaxBrDiffSeen));
         AddCard("BR ennemi moyen", Fmt(s.AvgEnemyBr));
         AddCard("Mon BR moyen", Fmt(s.AvgMyBr));
         AddCard("Joueurs/équipe (moy.)", Fmt(s.AvgEnemyTeamSize));
@@ -222,8 +249,16 @@ public partial class MainWindow : Window
         };
     }
 
-    private void AddCard(string title, string value)
+    private void AddCard(string title, string value, Brush? valueBrush = null)
     {
+        var valueBlock = new TextBlock
+        {
+            Text = value,
+            Style = (Style)FindResource("CardValue"),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        if (valueBrush is not null)
+            valueBlock.Foreground = valueBrush;
         var border = new Border
         {
             Style = (Style)FindResource("CardBorder"),
@@ -233,12 +268,7 @@ public partial class MainWindow : Window
                 Children =
                 {
                     new TextBlock { Text = title, Style = (Style)FindResource("CardTitle") },
-                    new TextBlock
-                    {
-                        Text = value,
-                        Style = (Style)FindResource("CardValue"),
-                        TextWrapping = TextWrapping.Wrap,
-                    },
+                    valueBlock,
                 },
             },
         };
