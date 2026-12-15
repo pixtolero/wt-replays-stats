@@ -218,7 +218,7 @@ public class StatsEngineTests
         Assert.Equal(1, s.SquadWins);
         Assert.Equal(2, s.SoloMatches);
         Assert.Equal(0, s.SoloWins);
-        Assert.Equal(0.5, s.SoloWinRate!.Value, 5);
+        Assert.Equal(0.0, s.SoloWinRate!.Value, 5);
         Assert.Equal(1.0, s.SquadWinRate!.Value, 5);
     }
 
