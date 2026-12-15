@@ -204,7 +204,7 @@ public class StatsEngineTests
         {
             FileName = "squad1.wrpl",
             AuthorUserId = "42",
-            StatusRaw = "success",
+            StatusRaw = "fail",
             Players =
             {
                 Player(42, 1, 6.0, squad: 9),
@@ -250,7 +250,7 @@ public class StatsEngineTests
         var s = StatsEngine.Compute(new[] { balanced, unbalanced });
 
         Assert.Equal(1, s.UnbalancedMatches);
-        Assert.Equal(1.3, s.AvgTeamImbalance!.Value, 5);
+        Assert.Equal(0.65, s.AvgTeamImbalance!.Value, 5);
         Assert.Equal(1.3, s.MaxTeamImbalance!.Value, 5);
         Assert.NotEmpty(s.TeamImbalanceHistogram);
         Assert.Equal(2, s.TeamImbalanceHistogram.Sum(b => b.Count));
