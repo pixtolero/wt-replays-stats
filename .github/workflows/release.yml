@@ -1,0 +1,66 @@
+name: release
+
+# Crée automatiquement une release GitHub (exe autonome + léger en assets)
+# à chaque poussée de tag v*.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      - name: Test
+        run: dotnet test --no-build -c Release
+
+      - name: Publish exe autonome
+        run: >
+          dotnet publish src/WtReplayStats/WtReplayStats.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -o publish
+
+      - name: Publish exe léger (framework-dependent)
+        run: >
+          dotnet publish src/WtReplayStats/WtReplayStats.csproj
+          -c Release -r win-x64 --self-contained false
+          -p:PublishSingleFile=true -o publish-fde
+
+      - name: Compresser les zips (hors du dossier de travail)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Compress-Archive -Path publish/WtReplayStats.exe -DestinationPath "$env:RUNNER_TEMP\WtReplayStats-win-x64.zip" -Force
+          Compress-Archive -Path publish-fde/WtReplayStats.exe -DestinationPath "$env:RUNNER_TEMP\WtReplayStats-win-x64-light.zip" -Force
+
+      - name: Créer la release avec les assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-Command gh -ErrorAction SilentlyContinue
+          if (-not $exe) { choco install gh -y }
+          gh release create "$env:GITHUB_REF_NAME" `
+            --repo "$env:GITHUB_REPOSITORY" `
+            --title "$env:GITHUB_REF_NAME" `
+            --generate-notes `
+            "$env:RUNNER_TEMP\WtReplayStats-win-x64.zip" `
+            "$env:RUNNER_TEMP\WtReplayStats-win-x64-light.zip"
