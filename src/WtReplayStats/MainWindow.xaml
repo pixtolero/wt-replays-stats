@@ -74,6 +74,28 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+                        <Border Style="{StaticResource CardBorder}" Margin="4">
+                            <StackPanel>
+                                <TextBlock Text="Taux de victoire selon l'écart de BR (vert = downtiered, rouge = uptiered)"
+                                           Style="{StaticResource CardTitle}"/>
+                                <ListView x:Name="WinRateByDiffList" Height="200" Margin="0,8,0,0" FontSize="12">
+                                    <ListView.View>
+                                        <GridView>
+                                            <GridViewColumn Header="Écart de BR" Width="190">
+                                                <GridViewColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Label}" Foreground="{Binding LabelBrush}"/>
+                                                    </DataTemplate>
+                                                </GridViewColumn.CellTemplate>
+                                            </GridViewColumn>
+                                            <GridViewColumn Header="Matchs" Width="80" DisplayMemberBinding="{Binding Matches}"/>
+                                            <GridViewColumn Header="Victoires" Width="90" DisplayMemberBinding="{Binding Wins}"/>
+                                            <GridViewColumn Header="Taux de victoire" Width="130" DisplayMemberBinding="{Binding WinRateText}"/>
+                                        </GridView>
+                                    </ListView.View>
+                                </ListView>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

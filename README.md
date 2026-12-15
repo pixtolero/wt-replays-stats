@@ -14,7 +14,9 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
   - différence de BR (ennemis moyens − votre BR, et BR max ennemi)
   - histogrammes (différence de BR, BR ennemi moyen)
   - taux de victoire, taille des équipes, temps d'attente moyen
+  - taux de victoire par écart de BR (par tranches : gros downtier → gros uptier)
   - statistiques par carte et par mode
+  - détection des véhicules absents de la base BR (carte + tooltip)
 - Table des matchs + détail complet d'un match (joueurs, véhicules, BR)
 - Export CSV
 - Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via
@@ -44,7 +46,9 @@ BLK et un bloc de résultats BLK (format binaire « FAT ») avec la section
 `uiScriptsData/playersInfo` : chaque joueur y figure avec son équipe, son pays
 et sa ligne de formation. Le Battle Rating n'est pas stocké dans le replay :
 il provient de la base `brdb.json` (formule `economicRank / 3 + 1` du fichier
-`wpcost` du jeu), recalée sur la version **2.62.0.35** du datamine.
+`wpcost` du jeu, avec repli sur les rangs navals `economicRankShip*`),
+recalée sur la version **2.63.0.5** du datamine (véhicules terrestres,
+aériens et **navaux**).
 
 ### Lire les différences de BR
 

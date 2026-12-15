@@ -16,7 +16,7 @@ namespace WtReplayStats;
 public sealed class MatchRow
 {
     private static readonly SolidColorBrush DownTierBrush = Frozen(Color.FromRgb(0x1E, 0x8E, 0x3E));
-    private static readonly SolidColorBrush UpTierBrush = Frozen(Color.FromRgb(0xD9, 0x30, 0x25));
+    public static readonly Brush UpTierBrush = Frozen(Color.FromRgb(0xD9, 0x30, 0x25));
     private static readonly SolidColorBrush BalancedBrush = Frozen(Color.FromRgb(0x55, 0x55, 0x55));
 
     private static SolidColorBrush Frozen(Color c)
@@ -64,6 +64,15 @@ public sealed class PlayerRow
     public int Deaths { get; init; }
     public int Score { get; init; }
     public string Wait { get; init; } = "";
+}
+
+public sealed class DiffBucketRow
+{
+    public string Label { get; init; } = "";
+    public Brush LabelBrush { get; init; } = Brushes.Gray;
+    public int Matches { get; init; }
+    public int Wins { get; init; }
+    public string WinRateText { get; init; } = "";
 }
 
 public partial class MainWindow : Window
@@ -220,6 +229,11 @@ public partial class MainWindow : Window
         AddCard("Mon BR moyen", Fmt(s.AvgMyBr));
         AddCard("Joueurs/équipe (moy.)", Fmt(s.AvgEnemyTeamSize));
         AddCard("Attente en file (moy.)", s.AvgWaitTimeSec is double w ? $"{w:0}s" : "—");
+        AddCard("Véhicules sans BR", s.UnknownCraftCount > 0 ? s.UnknownCraftCount.ToString() : "0",
+            valueBrush: s.UnknownCraftCount > 0 ? MatchRow.UpTierBrush : null,
+            tooltip: s.UnknownVehicles.Count > 0
+                ? "Véhicules absents de la base BR : " + string.Join(", ", s.UnknownVehicles)
+                : null);
         AddCard("Période", s.FirstMatch is DateTime f && s.LastMatch is DateTime l
             ? $"{f:dd/MM/yy} → {l:dd/MM/yy}" : "—");
 
@@ -240,6 +254,15 @@ public partial class MainWindow : Window
                                 (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : ""));
         }
 
+        WinRateByDiffList.ItemsSource = s.WinRateByDiff.Select(b => new DiffBucketRow
+        {
+            Label = b.Label,
+            LabelBrush = b.Matches == 0 ? MatchRow.DiffBrush(null) : MatchRow.DiffBrush(b.MidDiff),
+            Matches = b.Matches,
+            Wins = b.Wins,
+            WinRateText = b.Matches > 0 ? $"{b.WinRate * 100:0}% ({b.Wins}/{b.Matches})" : "—",
+        }).ToList();
+
         static string ModeLabel(string mode) => mode switch
         {
             "arcade" => "Arcade",
@@ -249,7 +272,7 @@ public partial class MainWindow : Window
         };
     }
 
-    private void AddCard(string title, string value, Brush? valueBrush = null)
+    private void AddCard(string title, string value, Brush? valueBrush = null, string? tooltip = null)
     {
         var valueBlock = new TextBlock
         {
@@ -263,6 +286,7 @@ public partial class MainWindow : Window
         {
             Style = (Style)FindResource("CardBorder"),
             MinWidth = 200,
+            ToolTip = tooltip,
             Child = new StackPanel
             {
                 Children =
@@ -330,6 +354,14 @@ public partial class MainWindow : Window
             "",
             "Joueurs :",
         };
+        var unknown = m.Players.SelectMany(p => p.Crafts)
+            .Where(c => !c.Br.HasValue)
+            .Select(c => c.Name)
+            .Distinct()
+            .ToList();
+        if (unknown.Count > 0)
+            lines.Insert(lines.Count - 2,
+                $"BR inconnus      : {string.Join(", ", unknown)} (absents de la base)");
         foreach (var p in m.Players.OrderBy(p => p.Team).ThenBy(p => p.Name))
         {
             var crafts = string.Join(", ", p.Crafts.Select(c => c.Br is double br ? $"{c.Name}({br:0.0})" : c.Name));

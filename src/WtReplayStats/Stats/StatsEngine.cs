@@ -27,6 +27,15 @@ public sealed class ModeStats
     public double? AvgBrDiff { get; set; }
 }
 
+public sealed class DiffBucketStats
+{
+    public string Label { get; init; } = "";
+    public double MidDiff { get; init; }
+    public int Matches { get; set; }
+    public int Wins { get; set; }
+    public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
+}
+
 public sealed class AggregateStats
 {
     public int TotalFiles { get; set; }
@@ -52,6 +61,9 @@ public sealed class AggregateStats
     public List<HistogramBin> TeamSizeHistogram { get; set; } = new();
     public List<MapStats> Maps { get; set; } = new();
     public List<ModeStats> Modes { get; set; } = new();
+    public List<DiffBucketStats> WinRateByDiff { get; set; } = new();
+    public List<string> UnknownVehicles { get; set; } = new();
+    public int UnknownCraftCount { get; set; }
 }
 
 public static class StatsEngine
@@ -143,7 +155,49 @@ public static class StatsEngine
             .OrderByDescending(x => x.Matches)
             .ToList();
 
+        s.WinRateByDiff = BuildDiffBuckets(
+            withResult.Where(m => m.BrDiffAvg.HasValue).Select(m => (m.BrDiffAvg!.Value, m.StatusRaw == "success")));
+
+        var unknownCrafts = analysed.SelectMany(m => m.Players)
+            .SelectMany(p => p.Crafts)
+            .Where(c => !c.Br.HasValue)
+            .ToList();
+        s.UnknownCraftCount = unknownCrafts.Count;
+        s.UnknownVehicles = unknownCrafts
+            .Select(c => c.Name)
+            .Distinct()
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         return s;
+    }
+
+    private static List<DiffBucketStats> BuildDiffBuckets(IEnumerable<(double Diff, bool Win)> matches)
+    {
+        var defs = new (string Label, double Mid, Func<double, bool> In)[]
+        {
+            ("≤ −1.0 (gros downtier)", -1.5, d => d <= -1.0),
+            ("−1.0 à −0.5", -0.75, d => d > -1.0 && d <= -0.5),
+            ("−0.5 à −0.15", -0.3, d => d > -0.5 && d <= -0.15),
+            ("±0.15 (équilibré)", 0.0, d => d > -0.15 && d < 0.15),
+            ("+0.15 à +0.5", 0.3, d => d >= 0.15 && d < 0.5),
+            ("+0.5 à +1.0", 0.75, d => d >= 0.5 && d < 1.0),
+            ("≥ +1.0 (gros uptier)", 1.5, d => d >= 1.0),
+        };
+        var list = defs.Select(d => new DiffBucketStats { Label = d.Label, MidDiff = d.Mid }).ToList();
+        foreach (var (diff, win) in matches)
+        {
+            for (int i = 0; i < defs.Length; i++)
+            {
+                if (!defs[i].In(diff))
+                    continue;
+                list[i].Matches++;
+                if (win)
+                    list[i].Wins++;
+                break;
+            }
+        }
+        return list;
     }
 
     private static double? SafeAvg(IEnumerable<double> values)
