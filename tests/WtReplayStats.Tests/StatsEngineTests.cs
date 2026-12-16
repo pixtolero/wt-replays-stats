@@ -257,6 +257,106 @@ public class StatsEngineTests
     }
 
     [Fact]
+    public void WinRateByDiff_AggregatesAuthorKd()
+    {
+        var downtiered = Match(5.0, 4.0, "success");
+        downtiered.Players.Add(new PlayerMatchInfo
+        {
+            Name = "me", Id = 42, Team = 1, Kills = 6, Deaths = 2,
+        });
+        downtiered = downtiered with { AuthorUserId = "42" };
+        var uptiered = Match(5.0, 6.5, "fail");
+        uptiered.Players.Add(new PlayerMatchInfo
+        {
+            Name = "me", Id = 42, Team = 1, Kills = 1, Deaths = 4,
+        });
+        uptiered = uptiered with { AuthorUserId = "42" };
+
+        var s = StatsEngine.Compute(new[] { downtiered, uptiered });
+
+        var bigDown = s.WinRateByDiff[0];
+        Assert.Equal(1, bigDown.Matches);
+        Assert.Equal(3.0, bigDown.Kd!.Value, 5);
+        var bigUp = s.WinRateByDiff[6];
+        Assert.Equal(1, bigUp.Matches);
+        Assert.Equal(0.25, bigUp.Kd!.Value, 5);
+    }
+
+    [Fact]
+    public void AuthorRank_Aggregated()
+    {
+        var best = new ReplayMatch
+        {
+            FileName = "best.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "success",
+            Players =
+            {
+                new PlayerMatchInfo { Name = "me", Id = 42, Team = 1, Score = 500 },
+                new PlayerMatchInfo { Name = "a", Id = 2, Team = 1, Score = 100 },
+                new PlayerMatchInfo { Name = "b", Id = 3, Team = 1, Score = 50 },
+                new PlayerMatchInfo { Name = "c", Id = 4, Team = 1, Score = 10 },
+            },
+        };
+        var worst = new ReplayMatch
+        {
+            FileName = "worst.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "fail",
+            Players =
+            {
+                new PlayerMatchInfo { Name = "me", Id = 42, Team = 1, Score = 5 },
+                new PlayerMatchInfo { Name = "a", Id = 2, Team = 1, Score = 300 },
+                new PlayerMatchInfo { Name = "b", Id = 3, Team = 1, Score = 200 },
+                new PlayerMatchInfo { Name = "c", Id = 4, Team = 1, Score = 100 },
+            },
+        };
+
+        var s = StatsEngine.Compute(new[] { best, worst });
+
+        Assert.Equal(2.5, s.AvgAuthorRank!.Value, 5);
+        Assert.Equal(0.625, s.AvgAuthorTopPercent!.Value, 5);
+    }
+
+    [Fact]
+    public void ByHourAndDay_AggregatedFromLocalTime()
+    {
+        var morning = AuthorMatch(42, 2, 1, 0, 100) with
+        {
+            StartTimeUtc = new DateTime(2025, 1, 1, 10, 0, 0, DateTimeKind.Utc), // mercredi
+        };
+        var evening = AuthorMatch(42, 3, 2, 0, 200) with
+        {
+            StartTimeUtc = new DateTime(2025, 1, 1, 20, 0, 0, DateTimeKind.Utc), // mercredi
+        };
+
+        var s = StatsEngine.Compute(new[] { morning, evening });
+
+        Assert.Equal(2, s.ByHour.Count);
+        Assert.Equal(1, s.ByHour.Count(h => h.Hour == 10));
+        Assert.Equal(1, s.ByHour.Count(h => h.Hour == 20));
+        Assert.All(s.ByHour, h => Assert.Equal(1, h.Matches));
+        Assert.Single(s.ByDay);
+        Assert.Equal(DayOfWeek.Wednesday, s.ByDay[0].Day);
+        Assert.Equal(2, s.ByDay[0].Matches);
+        Assert.Equal(2, s.ByDay[0].Wins);
+    }
+
+    [Fact]
+    public void Maps_HaveWinRate()
+    {
+        var lost = Match(6.0, 6.0, "fail") with { MapName = "Bulge" };
+        var won = Match(6.0, 6.0, "success") with { MapName = "Bulge" };
+
+        var s = StatsEngine.Compute(new[] { lost, won, lost });
+
+        var bulge = s.Maps.Single(x => x.Map == "Bulge");
+        Assert.Equal(3, bulge.Matches);
+        Assert.Equal(1, bulge.Wins);
+        Assert.Equal(1.0 / 3, bulge.WinRate, 5);
+    }
+
+    [Fact]
     public void Fixtures_IdentifyLocalPlayer()
     {
         var db = BrDatabase.LoadDefault();

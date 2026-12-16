@@ -14,7 +14,12 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
   - différence de BR (ennemis moyens − votre BR, et BR max ennemi)
   - histogrammes (différence de BR, BR ennemi moyen)
   - taux de victoire, taille des équipes, temps d'attente moyen
-  - taux de victoire par écart de BR (par tranches : gros downtier → gros uptier)
+  - taux de victoire par écart de BR (par tranches : gros downtier → gros uptier),
+    avec le K/D du joueur local par tranche
+  - rang du joueur local dans son équipe par score (moyen et « top % », colonne
+    « Mon rang » dans la table des matchs)
+  - cartes triées avec taux de victoire coloré (rouge < 30 %, vert > 70 %)
+  - taux de victoire par heure (locale) et par jour de la semaine
   - statistiques par carte et par mode
   - détection des véhicules absents de la base BR (carte + tooltip)
   - statistiques du joueur local : kills, morts, assists, score moyen, ratio K/D

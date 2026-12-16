@@ -39,6 +39,25 @@ public sealed class DiffBucketStats
     public double MidDiff { get; init; }
     public int Matches { get; set; }
     public int Wins { get; set; }
+    public int Kills { get; set; }
+    public int Deaths { get; set; }
+    public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
+    public double? Kd => Kills + Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+}
+
+public sealed class HourStats
+{
+    public int Hour { get; init; }
+    public int Matches { get; set; }
+    public int Wins { get; set; }
+    public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
+}
+
+public sealed class DayStats
+{
+    public DayOfWeek Day { get; init; }
+    public int Matches { get; set; }
+    public int Wins { get; set; }
     public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
 }
 
@@ -119,6 +138,11 @@ public sealed class AggregateStats
     public double? MaxTeamImbalance { get; set; }
     public int UnbalancedMatches { get; set; }
     public List<HistogramBin> TeamImbalanceHistogram { get; set; } = new();
+
+    public double? AvgAuthorRank { get; set; }
+    public double? AvgAuthorTopPercent { get; set; }
+    public List<HourStats> ByHour { get; set; } = new();
+    public List<DayStats> ByDay { get; set; } = new();
 }
 
 public static class StatsEngine
@@ -216,7 +240,10 @@ public static class StatsEngine
             .ToList();
 
         s.WinRateByDiff = BuildDiffBuckets(
-            withResult.Where(m => m.BrDiffAvg.HasValue).Select(m => (m.BrDiffAvg!.Value, m.StatusRaw == "success")));
+            withResult.Where(m => m.BrDiffAvg.HasValue).Select(m =>
+                (m.BrDiffAvg!.Value, m.StatusRaw == "success",
+                 m.Players.FirstOrDefault(p =>
+                     p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId))));
 
         var unknownCrafts = analysed.SelectMany(m => m.Players)
             .SelectMany(p => p.Crafts)
@@ -240,6 +267,44 @@ public static class StatsEngine
         s.AuthorAssists = authorPlayers.Sum(p => p!.Assists);
         if (authorPlayers.Count > 0)
             s.AuthorAvgScore = authorPlayers.Average(p => (double)p!.Score);
+
+        var ranks = new List<int>();
+        var topPercents = new List<double>();
+        foreach (var m in analysed)
+        {
+            var me = m.Players.FirstOrDefault(p =>
+                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+            if (me is null)
+                continue;
+            var team = m.Players.Where(p => p.Team == me.Team).ToList();
+            if (team.Count < 2)
+                continue;
+            int rank = team.OrderByDescending(p => p.Score).ToList().FindIndex(p => p.Id == me.Id) + 1;
+            if (rank <= 0)
+                continue;
+            ranks.Add(rank);
+            topPercents.Add((double)rank / team.Count);
+        }
+        if (ranks.Count > 0)
+        {
+            s.AvgAuthorRank = ranks.Average();
+            s.AvgAuthorTopPercent = topPercents.Average();
+        }
+
+        var resultTimes = withResult
+            .Where(m => m.StartTimeUtc != default)
+            .Select(m => (Local: m.StartTimeUtc.ToLocalTime(), Win: m.StatusRaw == "success"))
+            .ToList();
+        s.ByHour = resultTimes
+            .GroupBy(t => t.Local.Hour)
+            .Select(g => new HourStats { Hour = g.Key, Matches = g.Count(), Wins = g.Count(t => t.Win) })
+            .OrderBy(x => x.Hour)
+            .ToList();
+        s.ByDay = resultTimes
+            .GroupBy(t => t.Local.DayOfWeek)
+            .Select(g => new DayStats { Day = g.Key, Matches = g.Count(), Wins = g.Count(t => t.Win) })
+            .OrderBy(x => ((int)x.Day + 6) % 7)
+            .ToList();
 
         s.TopPlayers = analysed.SelectMany(m => m.Players)
             .GroupBy(p => p.Id != 0 ? "id:" + p.Id : "name:" + p.Name)
@@ -344,7 +409,8 @@ public static class StatsEngine
         return s;
     }
 
-    private static List<DiffBucketStats> BuildDiffBuckets(IEnumerable<(double Diff, bool Win)> matches)
+    private static List<DiffBucketStats> BuildDiffBuckets(
+        IEnumerable<(double Diff, bool Win, Models.PlayerMatchInfo? Author)> matches)
     {
         var defs = new (string Label, double Mid, Func<double, bool> In)[]
         {
@@ -357,7 +423,7 @@ public static class StatsEngine
             ("≥ +1.0 (gros uptier)", 1.5, d => d >= 1.0),
         };
         var list = defs.Select(d => new DiffBucketStats { Label = d.Label, MidDiff = d.Mid }).ToList();
-        foreach (var (diff, win) in matches)
+        foreach (var (diff, win, author) in matches)
         {
             for (int i = 0; i < defs.Length; i++)
             {
@@ -366,6 +432,11 @@ public static class StatsEngine
                 list[i].Matches++;
                 if (win)
                     list[i].Wins++;
+                if (author is not null)
+                {
+                    list[i].Kills += author.Kills;
+                    list[i].Deaths += author.Deaths;
+                }
                 break;
             }
         }

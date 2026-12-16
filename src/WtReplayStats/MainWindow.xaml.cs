@@ -17,6 +17,7 @@ public sealed class MatchRow
 {
     private static readonly SolidColorBrush DownTierBrush = Frozen(Color.FromRgb(0x1E, 0x8E, 0x3E));
     public static readonly Brush UpTierBrush = Frozen(Color.FromRgb(0xD9, 0x30, 0x25));
+    public static readonly Brush WinBrush = Frozen(Color.FromRgb(0x1E, 0x8E, 0x3E));
     private static readonly SolidColorBrush BalancedBrush = Frozen(Color.FromRgb(0x55, 0x55, 0x55));
 
     private static SolidColorBrush Frozen(Color c)
@@ -37,6 +38,7 @@ public sealed class MatchRow
     public string BrDiff { get; init; } = "";
     public string BrDiffMax { get; init; } = "";
     public string AuthorKd { get; init; } = "";
+    public string AuthorRank { get; init; } = "";
     public string Result { get; init; } = "";
     public string FileName { get; init; } = "";
     public double? BrDiffValue { get; init; }
@@ -75,6 +77,7 @@ public sealed class DiffBucketRow
     public int Matches { get; init; }
     public int Wins { get; init; }
     public string WinRateText { get; init; } = "";
+    public string KdText { get; init; } = "";
 }
 
 public partial class MainWindow : Window
@@ -224,6 +227,7 @@ public partial class MainWindow : Window
             BrDiff = FmtSigned(m.BrDiffAvg),
             BrDiffMax = FmtSigned(m.BrDiffMax),
             AuthorKd = FmtKd(FindAuthor(m)),
+            AuthorRank = FmtRank(AuthorRank(m)),
             BrDiffValue = m.BrDiffAvg,
             BrDiffMaxValue = m.BrDiffMax,
             Result = m.ParseError is not null ? "—" : m.ResultLabel,
@@ -237,6 +241,22 @@ public partial class MainWindow : Window
 
     internal static PlayerMatchInfo? FindAuthor(ReplayMatch m) =>
         m.Players.FirstOrDefault(p => p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+
+    /// <summary>Rang de l'auteur (1 = meilleur score) dans son équipe, et taille de l'équipe.</summary>
+    internal static (int Rank, int Size)? AuthorRank(ReplayMatch m)
+    {
+        var me = FindAuthor(m);
+        if (me is null)
+            return null;
+        var team = m.Players.Where(p => p.Team == me.Team).ToList();
+        if (team.Count < 2)
+            return null;
+        int rank = team.OrderByDescending(p => p.Score).ToList().FindIndex(p => p.Id == me.Id) + 1;
+        return rank > 0 ? (rank, team.Count) : null;
+    }
+
+    internal static string FmtRank((int Rank, int Size)? rank) =>
+        rank is { } r ? $"{r.Rank}/{r.Size}" : "—";
 
     internal static string FmtKd(PlayerMatchInfo? p)
     {
@@ -273,6 +293,10 @@ public partial class MainWindow : Window
         AddCard("Mes morts", s.AuthorMatches > 0 ? s.AuthorDeaths.ToString() : "—");
         AddCard("Mes assists", s.AuthorMatches > 0 ? s.AuthorAssists.ToString() : "—");
         AddCard("Mon score (moy.)", s.AuthorMatches > 0 ? s.AuthorAvgScore.ToString("0", CultureInfo.InvariantCulture) : "—");
+        AddCard("Mon rang moyen", s.AvgAuthorRank is double ar
+            ? $"{ar:0.0}e (top {s.AvgAuthorTopPercent * 100:0}%)"
+            : "—",
+            tooltip: "Rang moyen par score dans votre équipe (1er = meilleur score de l'équipe).");
         AddCard("Matchs en escouade", s.SquadMatches > 0
             ? $"{s.SquadMatches} (WR {s.SquadWinRate * 100:0}%)" : "0",
             tooltip: "Matchs où vous êtes identifié et en escouade (≥ 2 joueurs).");
@@ -300,9 +324,22 @@ public partial class MainWindow : Window
         MapsList.Items.Clear();
         foreach (var m in s.Maps.Take(30))
         {
-            MapsList.Items.Add($"{m.Map} — {m.Matches} match(s)" +
-                               (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : "") +
-                               (m.Kd is double kd ? $", K/D {kd:0.00} ({m.Kills}/{m.Deaths})" : ""));
+            var item = new ListViewItem
+            {
+                Content = $"{m.Map} — {m.Matches} match(s)" +
+                          (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : "") +
+                          (m.Kd is double kd ? $", K/D {kd:0.00} ({m.Kills}/{m.Deaths})" : "") +
+                          (m.Matches > 0 && m.Matches > m.Wins || m.Wins > 0
+                              ? $", WR {m.WinRate * 100:0}% ({m.Wins}V/{m.Matches - m.Wins}D)" : ""),
+            };
+            if (m.Matches >= 3)
+            {
+                if (m.WinRate < 0.3)
+                    item.Foreground = MatchRow.UpTierBrush;
+                else if (m.WinRate > 0.7)
+                    item.Foreground = MatchRow.WinBrush;
+            }
+            MapsList.Items.Add(item);
         }
 
         ModesList.Items.Clear();
@@ -319,6 +356,8 @@ public partial class MainWindow : Window
             Matches = b.Matches,
             Wins = b.Wins,
             WinRateText = b.Matches > 0 ? $"{b.WinRate * 100:0}% ({b.Wins}/{b.Matches})" : "—",
+            KdText = b.Kd is double kd ? kd.ToString("0.00", CultureInfo.InvariantCulture)
+                : (b.Kills > 0 ? "∞" : "—"),
         }).ToList();
 
         KillDeathChart.Series = s.KillDeathSeries;
@@ -341,6 +380,21 @@ public partial class MainWindow : Window
             VehiclesList.Items.Add($"{v.Vehicle} — {v.Matches} ligne(s)" +
                                    (v.Kd is double kd ? $", K/D {kd:0.00} ({v.Kills}/{v.Deaths})" : "") +
                                    $", score moy. {v.AvgScore:0}");
+        }
+
+        ByHourList.Items.Clear();
+        foreach (var h in s.ByHour.Where(h => h.Matches > 0))
+        {
+            ByHourList.Items.Add(
+                $"{h.Hour:00}h — {h.Matches} match(s), WR {h.WinRate * 100:0}% ({h.Wins}V/{h.Matches - h.Wins}D)");
+        }
+
+        ByDayList.Items.Clear();
+        string[] dayNames = { "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche" };
+        foreach (var d in s.ByDay)
+        {
+            ByDayList.Items.Add(
+                $"{dayNames[((int)d.Day + 6) % 7]} — {d.Matches} match(s), WR {d.WinRate * 100:0}% ({d.Wins}V/{d.Matches - d.Wins}D)");
         }
 
         static string ModeLabel(string mode) => mode switch
@@ -416,8 +470,9 @@ public partial class MainWindow : Window
         var me = FindAuthor(m);
         if (me is null)
             return "Mon score        : joueur local non identifié";
+        var rank = AuthorRank(m) is { } r ? $" — rang {r.Rank}/{r.Size} de l'équipe" : "";
         return $"Mon score        : {me.Kills} kill(s), {me.Deaths} mort(s), {me.Assists} assist(s), " +
-               $"score {me.Score} — K/D {FmtKd(me)}";
+               $"score {me.Score} — K/D {FmtKd(me)}{rank}";
     }
 
     private static string BuildDetails(ReplayMatch m)

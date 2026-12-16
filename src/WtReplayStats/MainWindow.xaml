@@ -70,7 +70,8 @@
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource CardBorder}" Grid.Column="0">
                                 <StackPanel>
-                                    <TextBlock Text="Par carte" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock Text="Par carte (rouge = WR < 30%, vert = WR > 70%, sur ≥ 3 matchs)"
+                                               Style="{StaticResource CardTitle}"/>
                                     <ListView x:Name="MapsList" Height="220" Margin="0,8,0,0" FontSize="12"/>
                                 </StackPanel>
                             </Border>
@@ -98,6 +99,7 @@
                                             <GridViewColumn Header="Matchs" Width="80" DisplayMemberBinding="{Binding Matches}"/>
                                             <GridViewColumn Header="Victoires" Width="90" DisplayMemberBinding="{Binding Wins}"/>
                                             <GridViewColumn Header="Taux de victoire" Width="130" DisplayMemberBinding="{Binding WinRateText}"/>
+                                            <GridViewColumn Header="Mon K/D" Width="90" DisplayMemberBinding="{Binding KdText}"/>
                                         </GridView>
                                     </ListView.View>
                                 </ListView>
@@ -126,6 +128,24 @@
                                     <TextBlock Text="Par véhicule (tous joueurs, kills de la ligne entière attribués à chaque véhicule)"
                                                Style="{StaticResource CardTitle}"/>
                                     <ListView x:Name="VehiclesList" Height="220" Margin="0,8,0,0" FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <Grid Margin="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CardBorder}" Grid.Column="0">
+                                <StackPanel>
+                                    <TextBlock Text="Par heure (heure locale, matches avec résultat)" Style="{StaticResource CardTitle}"/>
+                                    <ListView x:Name="ByHourList" Height="180" Margin="0,8,0,0" FontSize="12"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBorder}" Grid.Column="1">
+                                <StackPanel>
+                                    <TextBlock Text="Par jour de la semaine" Style="{StaticResource CardTitle}"/>
+                                    <ListView x:Name="ByDayList" Height="180" Margin="0,8,0,0" FontSize="12"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -168,6 +188,7 @@
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="Résultat" Binding="{Binding Result}" Width="80"/>
                             <DataGridTextColumn Header="Mon K/D" Binding="{Binding AuthorKd}" Width="75"/>
+                            <DataGridTextColumn Header="Mon rang" Binding="{Binding AuthorRank}" Width="80"/>
                             <DataGridTextColumn Header="Fichier" Binding="{Binding FileName}" Width="240"/>
                         </DataGrid.Columns>
                     </DataGrid>
