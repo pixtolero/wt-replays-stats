@@ -70,7 +70,7 @@
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource CardBorder}" Grid.Column="0">
                                 <StackPanel>
-                                    <TextBlock Text="Par carte (rouge = WR < 30%, vert = WR > 70%, sur ≥ 3 matchs)"
+                                    <TextBlock Text="Par carte (rouge = WR &lt; 30%, vert = WR &gt; 70%, sur ≥ 3 matchs)"
                                                Style="{StaticResource CardTitle}"/>
                                     <ListView x:Name="MapsList" Height="220" Margin="0,8,0,0" FontSize="12"/>
                                 </StackPanel>
