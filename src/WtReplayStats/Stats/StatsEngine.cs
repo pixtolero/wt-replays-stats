@@ -297,12 +297,14 @@ public static class StatsEngine
         var classes = new Dictionary<string, GroupStats>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, me) in authorMatches)
         {
-            string nation = PrettifyCountry(me!.Country);
+            var meNations = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { PrettifyCountry(me!.Country) };
+            var meClasses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in me.Crafts)
-            {
-                AddGroup(nations, nation, me.Kills, me.Deaths);
-                AddGroup(classes, PrettifyCraftType(c.Type), me.Kills, me.Deaths);
-            }
+                meClasses.Add(PrettifyCraftType(c.Type));
+            foreach (var n in meNations)
+                AddGroup(nations, n, me.Kills, me.Deaths);
+            foreach (var cl in meClasses)
+                AddGroup(classes, cl, me.Kills, me.Deaths);
         }
         s.MyNations = nations.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
         s.MyClasses = classes.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();

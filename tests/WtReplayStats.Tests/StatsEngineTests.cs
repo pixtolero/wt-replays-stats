@@ -418,7 +418,7 @@ public class StatsEngineTests
 
         var urss = s.MyNations.Single();
         Assert.Equal("URSS", urss.Name);
-        Assert.Equal(2, urss.Matches);
+        Assert.Equal(1, urss.Matches);
         Assert.Equal(4, urss.Kills);
         Assert.Equal(2, urss.Deaths);
         Assert.Equal(2.0, urss.Kd!.Value, 5);
