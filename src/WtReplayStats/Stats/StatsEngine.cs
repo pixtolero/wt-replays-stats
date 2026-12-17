@@ -303,8 +303,8 @@ public static class StatsEngine
                 meClasses.Add(PrettifyCraftType(c.Type));
             foreach (var n in meNations)
                 AddGroup(nations, n, me.Kills, me.Deaths);
-            foreach (var cl in meClasses)
-                AddGroup(classes, cl, me.Kills, me.Deaths);
+            foreach (var cls in meClasses)
+                AddGroup(classes, cls, me.Kills, me.Deaths);
         }
         s.MyNations = nations.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
         s.MyClasses = classes.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
