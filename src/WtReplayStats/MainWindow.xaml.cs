@@ -416,8 +416,8 @@ public partial class MainWindow : Window
         return ((double)p.Kills / p.Deaths).ToString("0.00");
     }
 
-    private static string WrText(double winRate, int wins, int matches) =>
-        $"{winRate * 100:0}% ({wins}{L.T("letter_win")}/{matches - wins}{L.T("letter_loss")})";
+    private static string WrText(double? winRate, int wins, int matches) =>
+        $"{(winRate ?? 0) * 100:0}% ({wins}{L.T("letter_win")}/{matches - wins}{L.T("letter_loss")})";
 
     private void ShowSummary(AggregateStats s)
     {
@@ -930,7 +930,7 @@ public partial class MainWindow : Window
         var lines = new List<string>
         {
             Line(L.T("detail_file"), m.FileName),
-            Line(L.T("detail_replay_version"), m.ReplayVersion),
+            Line(L.T("detail_replay_version"), m.ReplayVersion.ToString(CultureInfo.InvariantCulture)),
             Line(L.T("detail_date"), m.StartTimeUtc == default ? "?" : m.StartTimeUtc.ToString("dd/MM/yyyy HH:mm:ss")),
             Line(L.T("detail_map"), $"{m.MapName} ({m.Level})"),
             Line(L.T("detail_mission"), m.MissionPath),
