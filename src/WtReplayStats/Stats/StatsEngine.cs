@@ -469,12 +469,15 @@ public static class StatsEngine
         s.LongestLossStreak = ll;
         s.CurrentStreak = cw > 0 ? cw : -cl;
 
-        var upCounts = analysed
-            .Where(m => m.MyLineupBr is double my && m.LocalTeam is int lt)
-            .Select(m => (
-                Above: m.Players.Count(p => p.Team != lt && p.MaxBr is double b && b > my + 0.05),
-                Known: m.Players.Count(p => p.Team != lt && p.MaxBr.HasValue)))
-            .ToList();
+        var upCounts = new List<(int Above, int Known)>();
+        foreach (var m in analysed)
+        {
+            if (m.MyLineupBr is not double my || m.LocalTeam is not int lt)
+                continue;
+            upCounts.Add((
+                m.Players.Count(p => p.Team != lt && p.MaxBr is double b && b > my + 0.05),
+                m.Players.Count(p => p.Team != lt && p.MaxBr.HasValue)));
+        }
         if (upCounts.Count > 0)
         {
             s.AvgEnemiesAboveMyBr = upCounts.Average(x => (double)x.Above);
