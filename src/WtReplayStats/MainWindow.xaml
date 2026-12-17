@@ -10,6 +10,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -29,11 +30,35 @@
             <Button Grid.Column="3" Content="Exporter CSV" Click="OnExportCsv" Height="28" Padding="10,0"/>
         </Grid>
 
+        <!-- Filtres -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+            <TextBlock Text="Source :" VerticalAlignment="Center" Margin="2,0,4,0"/>
+            <ComboBox x:Name="SourceBox" Width="160" Height="26" SelectionChanged="OnFilterChanged">
+                <ComboBoxItem Content="Dossier analysé" IsSelected="True"/>
+                <ComboBoxItem Content="Historique complet"/>
+            </ComboBox>
+            <TextBlock Text="Du" VerticalAlignment="Center" Margin="12,0,4,0"/>
+            <DatePicker x:Name="FromPicker" Width="118" SelectedDateChanged="OnFilterChanged"/>
+            <TextBlock Text="au" VerticalAlignment="Center" Margin="6,0,4,0"/>
+            <DatePicker x:Name="ToPicker" Width="118" SelectedDateChanged="OnFilterChanged"/>
+            <TextBlock Text="Mode" VerticalAlignment="Center" Margin="12,0,4,0"/>
+            <ComboBox x:Name="ModeBox" Width="110" Height="26" SelectionChanged="OnFilterChanged">
+                <ComboBoxItem Content="Tous" IsSelected="True"/>
+                <ComboBoxItem Content="Arcade" Tag="arcade"/>
+                <ComboBoxItem Content="Réaliste" Tag="realistic"/>
+                <ComboBoxItem Content="Simulation" Tag="hardcore"/>
+            </ComboBox>
+            <TextBlock Text="Carte" VerticalAlignment="Center" Margin="12,0,4,0"/>
+            <ComboBox x:Name="MapBox" Width="160" Height="26" SelectionChanged="OnFilterChanged"/>
+            <Button x:Name="ClearHistoryButton" Content="Effacer l'historique" Click="OnClearHistory"
+                    Height="26" Padding="8,0" Margin="14,0,0,0"/>
+        </StackPanel>
+
         <!-- Statut -->
-        <TextBlock Grid.Row="1" x:Name="StatusText" Margin="2,6,2,6" Foreground="#555"/>
+        <TextBlock Grid.Row="2" x:Name="StatusText" Margin="2,6,2,6" Foreground="#555"/>
 
         <!-- Onglets -->
-        <TabControl Grid.Row="2" Background="Transparent">
+        <TabControl Grid.Row="3" Background="Transparent">
             <TabItem Header="Résumé">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>

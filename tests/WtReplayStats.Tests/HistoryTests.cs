@@ -1,0 +1,148 @@
+using WtReplayStats.Models;
+using WtReplayStats.Services;
+using WtReplayStats.Stats;
+using Xunit;
+
+namespace WtReplayStats.Tests;
+
+public class HistoryTests
+{
+    private static ReplayMatch Match(ulong id, string status, int day, long size = 1000) => new()
+    {
+        FileName = $"m{day}.wrpl",
+        FileSizeBytes = size,
+        AuthorUserId = id.ToString(),
+        StatusRaw = status,
+        StartTimeUtc = new DateTime(2025, 6, day, 18, 0, 0, DateTimeKind.Utc),
+        MapName = "Bulge",
+        Mode = "realistic",
+        TimePlayedSec = 300,
+        LocalTeam = 1,
+        Players =
+        {
+            new PlayerMatchInfo
+            {
+                Name = "me", Id = id, Team = 1, Kills = 4, Deaths = 2, Assists = 1, Score = 800,
+                Country = "ussr", SquadId = 7,
+                Crafts = { new CraftInfo { Name = "t34", Type = "TANK", Br = 5.7 } },
+            },
+            new PlayerMatchInfo
+            {
+                Name = "mate", Id = 2, Team = 1, SquadId = 7, Score = 100,
+                Crafts = { new CraftInfo { Name = "t34", Type = "TANK", Br = 5.7 } },
+            },
+            new PlayerMatchInfo
+            {
+                Name = "enemy", Id = 3, Team = 2, Score = 50,
+                Crafts = { new CraftInfo { Name = "panther", Br = 6.5 } },
+            },
+        },
+        MyLineupBr = 5.7,
+        EnemyTeamBr = new TeamBrStats { AvgMaxBr = 6.5 },
+    };
+
+    [Fact]
+    public void Mapper_ConvertsMatchToLocalPlayerEntry()
+    {
+        var e = HistoryMapper.FromMatch(Match(42, "success", 1));
+
+        Assert.NotNull(e);
+        Assert.Equal("m1.wrpl", e!.FileName);
+        Assert.Equal(42u * 0 + new DateTime(2025, 6, 1, 18, 0, 0, DateTimeKind.Utc).Ticks, e.StartTimeUtcTicks);
+        Assert.Equal("Bulge", e.MapName);
+        Assert.Equal("realistic", e.Mode);
+        Assert.Equal("success", e.StatusRaw);
+        Assert.Equal(5.7, e.MyBr);
+        Assert.Equal(6.5, e.EnemyBrAvg);
+        Assert.Equal(0.8, e.BrDiffAvg!.Value, 5);
+        Assert.Equal(4, e.Kills);
+        Assert.Equal(2, e.Deaths);
+        Assert.True(e.InSquad);
+        Assert.Equal("ussr", e.Nation);
+        Assert.Equal(1, e.Rank);
+        Assert.Equal(2, e.TeamSize);
+        Assert.Equal(1, e.EnemiesAbove);
+        Assert.Equal(1, e.KnownEnemies);
+        Assert.Single(e.Crafts);
+        Assert.Equal("TANK", e.Crafts[0].Type);
+    }
+
+    [Fact]
+    public void Mapper_ReturnsNullWithoutLocalPlayer()
+    {
+        var m = Match(42, "success", 1);
+        m = m with { AuthorUserId = "999" };
+        Assert.Null(HistoryMapper.FromMatch(m));
+    }
+
+    [Fact]
+    public void Store_MergesDeduplicatesAndRoundtrips()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var e1 = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var e2 = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+            var e2bis = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+
+            Assert.Equal(2, HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e1, e2, e2bis }, path));
+            Assert.Equal(2, HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e2 }, path));
+
+            var loaded = HistoryStore.Load(path);
+            Assert.Equal(2, loaded.Count);
+            Assert.Equal("m2.wrpl", loaded[0].FileName);
+            Assert.Equal(5.7, loaded[1].MyBr);
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void HistoryStats_ComputesPersonalAggregates()
+    {
+        var win = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+        var lose = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+        var lose2 = HistoryMapper.FromMatch(Match(42, "fail", 3))!;
+
+        var s = HistoryStats.Compute(new[] { lose2, win, lose });
+
+        Assert.Equal(3, s.Total);
+        Assert.Equal(3, s.WithResult);
+        Assert.Equal(1, s.Wins);
+        Assert.Equal(2, s.Losses);
+        Assert.Equal(12, s.Kills);
+        Assert.Equal(6, s.Deaths);
+        Assert.Equal(2.0, s.Kd!.Value, 5);
+        Assert.Equal(2, s.LongestLossStreak);
+        Assert.Equal(-2, s.CurrentStreak);
+        Assert.Equal(0.8, s.AvgBrDiff!.Value, 5);
+        Assert.Single(s.Maps);
+        Assert.Equal("Bulge", s.Maps[0].Map);
+        Assert.Equal(3, s.SquadMatches);
+        Assert.Equal(1, s.SquadWins);
+        Assert.Equal(0, s.SoloMatches);
+        Assert.Equal(1.0, s.AvgRank!.Value, 5);
+        Assert.Equal(0.5, s.AvgTopPercent!.Value, 5);
+        Assert.Equal(1, s.AvgEnemiesAbove!.Value, 5);
+        Assert.Single(s.Nations);
+        Assert.Equal("URSS", s.Nations[0].Name);
+        Assert.Equal("Chars", s.Classes[0].Name);
+        Assert.NotNull(s.KillDeathSeries);
+        Assert.Equal(new DateTime(2025, 6, 1, 18, 0, 0, DateTimeKind.Utc), s.FirstMatch);
+        Assert.Equal(new DateTime(2025, 6, 3, 18, 0, 0, DateTimeKind.Utc), s.LastMatch);
+    }
+
+    [Fact]
+    public void HistoryStats_BucketsCarryKd()
+    {
+        var win = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+        var s = HistoryStats.Compute(new[] { win });
+
+        var bucket = s.WinRateByDiff.Single(b => b.Matches > 0);
+        Assert.Equal(1, bucket.Matches);
+        Assert.Equal(1, bucket.Wins);
+        Assert.Equal(2.0, bucket.Kd!.Value, 5);
+    }
+}

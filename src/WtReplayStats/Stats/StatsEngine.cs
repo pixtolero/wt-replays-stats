@@ -259,9 +259,10 @@ public static class StatsEngine
 
         s.WinRateByDiff = BuildDiffBuckets(
             withResult.Where(m => m.BrDiffAvg.HasValue).Select(m =>
-                (m.BrDiffAvg!.Value, m.StatusRaw == "success",
-                 m.Players.FirstOrDefault(p =>
-                     p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId))));
+            {
+                var a = FindAuthor(m);
+                return (m.BrDiffAvg!.Value, m.StatusRaw == "success", a?.Kills ?? 0, a?.Deaths ?? 0);
+            }));
 
         var unknownCrafts = analysed.SelectMany(m => m.Players)
             .SelectMany(p => p.Crafts)
@@ -275,8 +276,7 @@ public static class StatsEngine
             .ToList();
 
         var authorMatches = analysed
-            .Select(m => (m, Me: m.Players.FirstOrDefault(p =>
-                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId)))
+            .Select(m => (m, Me: FindAuthor(m)))
             .Where(t => t.Me is not null)
             .ToList();
         s.AuthorMatches = authorMatches.Count;
@@ -313,8 +313,7 @@ public static class StatsEngine
         var topPercents = new List<double>();
         foreach (var m in analysed)
         {
-            var me = m.Players.FirstOrDefault(p =>
-                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+            var me = FindAuthor(m);
             if (me is null)
                 continue;
             var team = m.Players.Where(p => p.Team == me.Team).ToList();
@@ -378,8 +377,7 @@ public static class StatsEngine
 
         var timeline = analysed
             .Where(m => m.StartTimeUtc != default)
-            .Select(m => (m.StartTimeUtc, Me: m.Players.FirstOrDefault(p =>
-                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId)))
+            .Select(m => (m.StartTimeUtc, Me: FindAuthor(m)))
             .Where(t => t.Me is not null)
             .OrderBy(t => t.StartTimeUtc)
             .ToList();
@@ -407,8 +405,7 @@ public static class StatsEngine
         int squadMatches = 0, squadWins = 0, soloMatches = 0, soloWins = 0;
         foreach (var m in analysed)
         {
-            var me = m.Players.FirstOrDefault(p =>
-                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+            var me = FindAuthor(m);
             if (me is null)
                 continue;
             bool win = m.StatusRaw == "success";
@@ -489,7 +486,23 @@ public static class StatsEngine
         return s;
     }
 
-    private static void AddGroup(Dictionary<string, GroupStats> groups, string name, int kills, int deaths)
+    public static PlayerMatchInfo? FindAuthor(ReplayMatch m) =>
+        m.Players.FirstOrDefault(p => p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
+
+    /// <summary>Rang de l'auteur (1 = meilleur score) dans son équipe, et taille de l'équipe.</summary>
+    public static (int Rank, int Size)? AuthorRank(ReplayMatch m)
+    {
+        var me = FindAuthor(m);
+        if (me is null)
+            return null;
+        var team = m.Players.Where(p => p.Team == me.Team).ToList();
+        if (team.Count < 2)
+            return null;
+        int rank = team.OrderByDescending(p => p.Score).ToList().FindIndex(p => p.Id == me.Id) + 1;
+        return rank > 0 ? (rank, team.Count) : null;
+    }
+
+    public static void AddGroup(Dictionary<string, GroupStats> groups, string name, int kills, int deaths)
     {
         if (!groups.TryGetValue(name, out var g))
         {
@@ -528,8 +541,8 @@ public static class StatsEngine
         _ => type,
     };
 
-    private static List<DiffBucketStats> BuildDiffBuckets(
-        IEnumerable<(double Diff, bool Win, Models.PlayerMatchInfo? Author)> matches)
+    public static List<DiffBucketStats> BuildDiffBuckets(
+        IEnumerable<(double Diff, bool Win, int Kills, int Deaths)> matches)
     {
         var defs = new (string Label, double Mid, Func<double, bool> In)[]
         {
@@ -542,7 +555,7 @@ public static class StatsEngine
             ("≥ +1.0 (gros uptier)", 1.5, d => d >= 1.0),
         };
         var list = defs.Select(d => new DiffBucketStats { Label = d.Label, MidDiff = d.Mid }).ToList();
-        foreach (var (diff, win, author) in matches)
+        foreach (var (diff, win, kills, deaths) in matches)
         {
             for (int i = 0; i < defs.Length; i++)
             {
@@ -551,11 +564,8 @@ public static class StatsEngine
                 list[i].Matches++;
                 if (win)
                     list[i].Wins++;
-                if (author is not null)
-                {
-                    list[i].Kills += author.Kills;
-                    list[i].Deaths += author.Deaths;
-                }
+                list[i].Kills += kills;
+                list[i].Deaths += deaths;
                 break;
             }
         }
@@ -597,6 +607,6 @@ public static class StatsEngine
         var rounded = Math.Round(v * 10) / 10;
         if (rounded == 0)
             rounded = 0; // évite l'affichage « -0.0 »
-        return rounded.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        return rounded.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture);
     }
 }

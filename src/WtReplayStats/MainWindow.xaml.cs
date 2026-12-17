@@ -9,6 +9,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using WtReplayStats.Models;
 using WtReplayStats.Parsing;
+using WtReplayStats.Services;
 using WtReplayStats.Stats;
 
 namespace WtReplayStats;
@@ -84,12 +85,16 @@ public partial class MainWindow : Window
 {
     private BrDatabase _brDb = BrDatabase.LoadWithOverride();
     private List<ReplayMatch> _matches = new();
+    private List<HistoryEntry> _history = new();
+    private bool _updatingFilters;
 
     public MainWindow()
     {
         InitializeComponent();
         FolderBox.Text = DefaultReplaysFolder();
+        _history = HistoryStore.Load();
         UpdateDbInfo();
+        RefreshMapFilter();
         _ = CheckNewVersionAsync();
     }
 
@@ -187,9 +192,27 @@ public partial class MainWindow : Window
             var results = await Task.Run(() => ParseAll(files, _brDb, progress));
             _matches = results.OrderByDescending(m => m.StartTimeUtc).ToList();
 
-            ShowMatches(_matches);
-            ShowSummary(StatsEngine.Compute(_matches));
+            var newEntries = _matches
+                .Select(HistoryMapper.FromMatch)
+                .Where(e => e is not null)
+                .Select(e => e!)
+                .ToList();
+            int added = 0;
+            try
+            {
+                added = HistoryStore.MergeAndSave(_history, newEntries);
+                _history = HistoryStore.Load();
+            }
+            catch (Exception ex)
+            {
+                added = -1;
+                StatusText.Text = "Historique : échec d'écriture — " + ex.Message;
+            }
+
+            RefreshMapFilter();
+            RefreshView();
             StatusText.Text = $"{results.Count(m => !m.IsServerReplay)} match(s) analysé(s) sur {files.Count} fichier(s)" +
+                              (added >= 0 ? $" — {added} nouveau(x) match(s) ajouté(s) à l'historique ({_history.Count} au total)" : "") +
                               (results.Count(m => m.ParseError is not null) > 0
                                   ? $" — {results.Count(m => m.ParseError is not null)} fichier(s) en erreur"
                                   : "");
@@ -259,9 +282,9 @@ public partial class MainWindow : Window
         }).ToList();
     }
 
-    private static string Fmt(double? v) => v.HasValue ? v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+    private static string Fmt(double? v) => v.HasValue ? v.Value.ToString("0.0") : "—";
     private static string FmtSigned(double? v) =>
-        v.HasValue ? (v.Value >= 0 ? "+" : "") + v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "—";
+        v.HasValue ? (v.Value >= 0 ? "+" : "") + v.Value.ToString("0.0") : "—";
 
     internal static PlayerMatchInfo? FindAuthor(ReplayMatch m) =>
         m.Players.FirstOrDefault(p => p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId);
@@ -288,7 +311,7 @@ public partial class MainWindow : Window
             return "—";
         if (p.Deaths == 0)
             return "∞";
-        return ((double)p.Kills / p.Deaths).ToString("0.00", CultureInfo.InvariantCulture);
+        return ((double)p.Kills / p.Deaths).ToString("0.00");
     }
 
     private void ShowSummary(AggregateStats s)
@@ -392,7 +415,7 @@ public partial class MainWindow : Window
             Matches = b.Matches,
             Wins = b.Wins,
             WinRateText = b.Matches > 0 ? $"{b.WinRate * 100:0}% ({b.Wins}/{b.Matches})" : "—",
-            KdText = b.Kd is double kd ? kd.ToString("0.00", CultureInfo.InvariantCulture)
+            KdText = b.Kd is double kd ? kd.ToString("0.00")
                 : (b.Kills > 0 ? "∞" : "—"),
         }).ToList();
 
@@ -456,8 +479,235 @@ public partial class MainWindow : Window
         };
     }
 
-    private void AddCard(string title, string value, Brush? valueBrush = null, string? tooltip = null)
+    private void RefreshMapFilter()
     {
+        _updatingFilters = true;
+        var selected = MapBox.SelectedItem is ComboBoxItem mi ? mi.Content?.ToString() : null;
+        MapBox.Items.Clear();
+        MapBox.Items.Add(new ComboBoxItem { Content = "Toutes", IsSelected = selected is null or "Toutes" });
+        var maps = (SourceBox?.SelectedIndex == 1
+                ? _history.Select(e => e.MapName)
+                : _matches.Select(m => m.MapName))
+            .Where(s => !string.IsNullOrEmpty(s) && s != "?")
+            .Distinct()
+            .OrderBy(s => s, StringComparer.OrdinalIgnoreCase);
+        foreach (var map in maps)
+        {
+            MapBox.Items.Add(new ComboBoxItem
+            {
+                Content = map,
+                IsSelected = string.Equals(selected, map, StringComparison.OrdinalIgnoreCase),
+            });
+        }
+        _updatingFilters = false;
+    }
+
+    private void OnFilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (_updatingFilters || SourceBox is null || MapBox is null)
+            return;
+        RefreshMapFilter();
+        RefreshView();
+    }
+
+    private void OnClearHistory(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(this,
+            "Effacer tout l'historique des matchs ? Cette action est irréversible.",
+            "Effacer l'historique", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            HistoryStore.Clear();
+            _history = new List<HistoryEntry>();
+            RefreshMapFilter();
+            RefreshView();
+            StatusText.Text = "Historique effacé.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Échec de la suppression : " + ex.Message;
+        }
+    }
+
+    private bool PassFilters(DateTime startUtc, string mode, string map)
+    {
+        if (FromPicker.SelectedDate is DateTime from && startUtc.ToLocalTime().Date < from.Date)
+            return false;
+        if (ToPicker.SelectedDate is DateTime to && startUtc.ToLocalTime().Date > to.Date)
+            return false;
+        if ((ModeBox.SelectedItem as ComboBoxItem)?.Tag is string tag &&
+            !string.IsNullOrEmpty(tag) && !string.Equals(mode, tag, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (MapBox.SelectedItem is ComboBoxItem mi && mi.Content is string c &&
+            c != "Toutes" && !string.Equals(map, c, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return true;
+    }
+
+    private List<ReplayMatch> ApplyMatchFilters(IEnumerable<ReplayMatch> matches) =>
+        matches.Where(m => PassFilters(m.StartTimeUtc, m.Mode, m.MapName)).ToList();
+
+    private List<HistoryEntry> ApplyEntryFilters(IEnumerable<HistoryEntry> entries) =>
+        entries.Where(e => PassFilters(e.StartTimeUtc, e.Mode, e.MapName)).ToList();
+
+    /// <summary>Recalcule la vue courante (source + filtres) : grille et statistiques.</summary>
+    private void RefreshView()
+    {
+        if (SourceBox is null || MapBox is null)
+            return;
+
+        if (SourceBox.SelectedIndex == 1)
+        {
+            var entries = ApplyEntryFilters(_history);
+            ShowHistorySummary(HistoryStats.Compute(entries), entries.Count);
+            MatchesGrid.ItemsSource = null;
+            PlayersGrid.ItemsSource = null;
+            MatchDetails.Text = "";
+            TeamSummary.Text = $"Historique : {entries.Count} match(s) affiché(s) sur {_history.Count} " +
+                               "(statistiques du joueur local uniquement).";
+            return;
+        }
+
+        var filteredMatches = ApplyMatchFilters(_matches);
+        ShowMatches(filteredMatches);
+        ShowSummary(StatsEngine.Compute(filteredMatches));
+        if (filteredMatches.Count < _matches.Count)
+            TeamSummary.Text = "";
+    }
+
+    private void ShowHistorySummary(HistoryAggregate s, int shownCount)
+    {
+        CardsPanel.Children.Clear();
+        AddCard("Matchs (historique)", s.Total.ToString());
+        AddCard("Taux de victoire", s.WithResult > 0
+            ? $"{s.WinRate * 100:0}% ({s.Wins}V/{s.Losses}D)" : "—");
+        AddCard("Sans résultat", (s.Total - s.WithResult).ToString());
+        AddCard("Série actuelle", s.CurrentStreak > 0 ? $"{s.CurrentStreak}V"
+            : s.CurrentStreak < 0 ? $"{-s.CurrentStreak}D" : "—",
+            valueBrush: s.CurrentStreak > 0 ? MatchRow.WinBrush
+                : s.CurrentStreak < 0 ? MatchRow.UpTierBrush : null);
+        AddCard("Plus longue série V", s.LongestWinStreak.ToString(), valueBrush: MatchRow.WinBrush);
+        AddCard("Plus longue série D", s.LongestLossStreak.ToString(), valueBrush: MatchRow.UpTierBrush);
+        AddCard("Diff. BR moyenne", FmtSigned(s.AvgBrDiff), MatchRow.DiffBrush(s.AvgBrDiff));
+        AddCard("Diff. BR max moy.", FmtSigned(s.AvgBrDiffMax), MatchRow.DiffBrush(s.AvgBrDiffMax));
+        AddCard("Diff. BR max vue", FmtSigned(s.MaxBrDiffSeen), MatchRow.DiffBrush(s.MaxBrDiffSeen));
+        AddCard("BR ennemi moyen", Fmt(s.AvgEnemyBr));
+        AddCard("Mon BR moyen", Fmt(s.AvgMyBr));
+        AddCard("Mon ratio K/D", FmtKd(new PlayerMatchInfo { Name = "me", Kills = s.Kills, Deaths = s.Deaths }),
+            tooltip: $"{s.Kills} kills / {s.Deaths} morts sur {s.Total} match(s) d'historique");
+        AddCard("Mes kills", s.Kills.ToString());
+        AddCard("Mes morts", s.Deaths.ToString());
+        AddCard("Mes assists", s.Assists.ToString());
+        AddCard("Mon score (moy.)", s.AvgScore is double sc ? sc.ToString("0") : "—");
+        AddCard("Mon score/min", s.AvgScorePerMin is double spm ? spm.ToString("0") : "—");
+        AddCard("Ennemis uptierés (moy.)", s.AvgEnemiesAbove is double up && s.AvgKnownEnemies is double kn
+            ? $"{up:0.0} / {kn:0.0}" : "—",
+            tooltip: "Ennemis au-dessus de votre BR par match (sur le total des ennemis au BR connu).");
+        AddCard("Mon rang moyen", s.AvgRank is double ar
+            ? $"{ar:0.0}e (top {s.AvgTopPercent * 100:0}%)"
+            : "—",
+            tooltip: "Rang moyen par score dans votre équipe (1er = meilleur score de l'équipe).");
+        AddCard("Matchs en escouade", s.SquadMatches > 0
+            ? $"{s.SquadMatches} (WR {s.SquadWinRate * 100:0}%)" : "0");
+        AddCard("WR en escouade", s.SquadMatches > 0
+            ? $"{s.SquadWinRate * 100:0}% ({s.SquadWins}V/{s.SquadMatches - s.SquadWins}D)" : "—");
+        AddCard("WR solo", s.SoloMatches > 0
+            ? $"{s.SoloWinRate * 100:0}% ({s.SoloWins}V/{s.SoloMatches - s.SoloWins}D)" : "—");
+        AddCard("Attente en file (moy.)", s.AvgWaitTimeSec is double w ? $"{w:0}s" : "—");
+        AddCard("Période", s.FirstMatch is DateTime f && s.LastMatch is DateTime l
+            ? $"{f:dd/MM/yy} → {l:dd/MM/yy}" : "—");
+
+        BrDiffChart.Bins = s.BrDiffHistogram;
+        EnemyBrChart.Bins = s.EnemyBrHistogram;
+        KillDeathChart.Series = s.KillDeathSeries;
+        KillDeathChart.LeftLabel = s.FirstMatch is DateTime tf ? tf.ToString("dd/MM/yy") : "";
+        KillDeathChart.RightLabel = s.LastMatch is DateTime tl ? tl.ToString("dd/MM/yy") : "";
+
+        MapsList.Items.Clear();
+        foreach (var m in s.Maps.Take(30))
+        {
+            var item = new ListViewItem
+            {
+                Content = $"{m.Map} — {m.Matches} match(s)" +
+                          (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : "") +
+                          (m.Kd is double kd ? $", K/D {kd:0.00} ({m.Kills}/{m.Deaths})" : "") +
+                          (m.Matches > 0 && (m.Matches > m.Wins || m.Wins > 0)
+                              ? $", WR {m.WinRate * 100:0}% ({m.Wins}V/{m.Matches - m.Wins}D)" : ""),
+            };
+            if (m.Matches >= 3)
+            {
+                if (m.WinRate < 0.3)
+                    item.Foreground = MatchRow.UpTierBrush;
+                else if (m.WinRate > 0.7)
+                    item.Foreground = MatchRow.WinBrush;
+            }
+            MapsList.Items.Add(item);
+        }
+
+        ModesList.Items.Clear();
+        foreach (var m in s.Modes)
+        {
+            ModesList.Items.Add($"{ModeLabelOf(m.Mode)} — {m.Matches} match(s), victoires : {m.Wins}" +
+                                (m.AvgBrDiff is double d ? $", diff. BR moy. {FmtSigned(d)}" : ""));
+        }
+
+        WinRateByDiffList.ItemsSource = s.WinRateByDiff.Select(b => new DiffBucketRow
+        {
+            Label = b.Label,
+            LabelBrush = b.Matches == 0 ? MatchRow.DiffBrush(null) : MatchRow.DiffBrush(b.MidDiff),
+            Matches = b.Matches,
+            Wins = b.Wins,
+            WinRateText = b.Matches > 0 ? $"{b.WinRate * 100:0}% ({b.Wins}/{b.Matches})" : "—",
+            KdText = b.Kd is double kd ? kd.ToString("0.00")
+                : (b.Kills > 0 ? "∞" : "—"),
+        }).ToList();
+
+        TopPlayersList.Items.Clear();
+        TopPlayersList.Items.Add("(historique : disponible en source « Dossier analysé »)");
+        VehiclesList.Items.Clear();
+        VehiclesList.Items.Add("(historique : disponible en source « Dossier analysé »)");
+
+        ByHourList.Items.Clear();
+        foreach (var h in s.ByHour.Where(h => h.Matches > 0))
+        {
+            ByHourList.Items.Add(
+                $"{h.Hour:00}h — {h.Matches} match(s), WR {h.WinRate * 100:0}% ({h.Wins}V/{h.Matches - h.Wins}D)");
+        }
+
+        ByDayList.Items.Clear();
+        string[] dayNames = { "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche" };
+        foreach (var d in s.ByDay)
+        {
+            ByDayList.Items.Add(
+                $"{dayNames[((int)d.Day + 6) % 7]} — {d.Matches} match(s), WR {d.WinRate * 100:0}% ({d.Wins}V/{d.Matches - d.Wins}D)");
+        }
+
+        ByNationsList.Items.Clear();
+        foreach (var g in s.Nations.Take(12))
+        {
+            ByNationsList.Items.Add($"{g.Name} — {g.Matches} ligne(s)" +
+                                    (g.Kd is double kd ? $", K/D {kd:0.00} ({g.Kills}/{g.Deaths})" : ""));
+        }
+
+        ByClassesList.Items.Clear();
+        foreach (var g in s.Classes.Take(12))
+        {
+            ByClassesList.Items.Add($"{g.Name} — {g.Matches} ligne(s)" +
+                                    (g.Kd is double kd ? $", K/D {kd:0.00} ({g.Kills}/{g.Deaths})" : ""));
+        }
+
+        static string ModeLabelOf(string mode) => mode switch
+        {
+            "arcade" => "Arcade",
+            "realistic" => "Réaliste",
+            "hardcore" => "Simulation",
+            _ => mode,
+        };
+    }
+
+    private void AddCard(string title, string value, Brush? valueBrush = null, string? tooltip = null)    {
         var valueBlock = new TextBlock
         {
             Text = value,
@@ -627,6 +877,6 @@ public partial class MainWindow : Window
 
         static string Escape(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
         static string CsvNum(double? v) =>
-            v.HasValue ? v.Value.ToString("0.0", CultureInfo.InvariantCulture) : "";
+            v.HasValue ? v.Value.ToString("0.0") : "";
     }
 }

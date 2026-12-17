@@ -38,6 +38,11 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
 - Table des matchs + détail complet d'un match (joueurs, véhicules, BR)
 - Vérification de nouvelle version au démarrage (interroge les tags GitHub,
   aucun envoi de données)
+- Historique persistant des matchs du joueur local (fichier
+  `%APPDATA%\WtReplayStats\history.json`), fusionné automatiquement à chaque
+  analyse — bouton « Effacer l'historique » disponible
+- Source et filtres : bascule « Dossier analysé » / « Historique complet »,
+  filtres par période, mode et carte, appliqués aux statistiques et à la grille
 - Export CSV
 - Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via
   un fichier `brdb.json` à côté de l'exécutable)
