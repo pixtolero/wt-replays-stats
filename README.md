@@ -57,6 +57,8 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
 2. Vérifiez le dossier de replays (pré-rempli), cliquez **Analyser**
 3. Consultez les onglets **Résumé**, **Matchs** et **Détails d'un match**
 
+L'interface est disponible en **français, anglais, espagnol, allemand, italien et russe** — langue choisie dans l'onglet **À propos** (détection automatique de la langue du système au premier lancement).
+
 ## Téléchargement
 
 Une version compilée est publiée sur la branche `dist` :

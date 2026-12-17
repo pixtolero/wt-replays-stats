@@ -58,7 +58,7 @@ public class TimeSeriesChart : FrameworkElement
         var series = Series?.Where(s => s.Values.Count > 0).ToList();
         if (series is null || series.Count == 0)
         {
-            var empty = new FormattedText("Aucune donnée", CultureInfo.CurrentCulture,
+            var empty = new FormattedText(Localization.L.T("no_data"), CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight, typeface, 12, Brushes.Gray, dpi);
             dc.DrawText(empty, new Point(w / 2 - empty.Width / 2, h / 2 - empty.Height / 2));
             return;

@@ -72,7 +72,7 @@ public class HistogramChart : FrameworkElement
 
         if (bins is null || bins.Count == 0)
         {
-            var empty = new FormattedText("Aucune donnée", CultureInfo.CurrentCulture,
+            var empty = new FormattedText(Localization.L.T("no_data"), CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Brushes.Gray,
                 VisualTreeHelper.GetDpi(this).PixelsPerDip);
             dc.DrawText(empty, new Point(w / 2 - empty.Width / 2, h / 2 - empty.Height / 2));
