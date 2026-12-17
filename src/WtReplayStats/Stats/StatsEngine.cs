@@ -83,6 +83,15 @@ public sealed class VehicleStats
     public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
 }
 
+public sealed class GroupStats
+{
+    public string Name { get; init; } = "";
+    public int Matches { get; set; }
+    public int Kills { get; set; }
+    public int Deaths { get; set; }
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+}
+
 public sealed class AggregateStats
 {
     public int TotalFiles { get; set; }
@@ -143,6 +152,15 @@ public sealed class AggregateStats
     public double? AvgAuthorTopPercent { get; set; }
     public List<HourStats> ByHour { get; set; } = new();
     public List<DayStats> ByDay { get; set; } = new();
+
+    public int LongestWinStreak { get; set; }
+    public int LongestLossStreak { get; set; }
+    public int CurrentStreak { get; set; }
+    public double? AvgAuthorScorePerMin { get; set; }
+    public List<GroupStats> MyNations { get; set; } = new();
+    public List<GroupStats> MyClasses { get; set; } = new();
+    public double? AvgEnemiesAboveMyBr { get; set; }
+    public double? AvgKnownEnemies { get; set; }
 }
 
 public static class StatsEngine
@@ -256,17 +274,38 @@ public static class StatsEngine
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var authorPlayers = analysed
-            .Select(m => m.Players.FirstOrDefault(p =>
-                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId))
-            .Where(p => p is not null)
+        var authorMatches = analysed
+            .Select(m => (m, Me: m.Players.FirstOrDefault(p =>
+                p.Id.ToString(CultureInfo.InvariantCulture) == m.AuthorUserId)))
+            .Where(t => t.Me is not null)
             .ToList();
-        s.AuthorMatches = authorPlayers.Count;
-        s.AuthorKills = authorPlayers.Sum(p => p!.Kills);
-        s.AuthorDeaths = authorPlayers.Sum(p => p!.Deaths);
-        s.AuthorAssists = authorPlayers.Sum(p => p!.Assists);
-        if (authorPlayers.Count > 0)
-            s.AuthorAvgScore = authorPlayers.Average(p => (double)p!.Score);
+        s.AuthorMatches = authorMatches.Count;
+        s.AuthorKills = authorMatches.Sum(t => t.Me!.Kills);
+        s.AuthorDeaths = authorMatches.Sum(t => t.Me!.Deaths);
+        s.AuthorAssists = authorMatches.Sum(t => t.Me!.Assists);
+        if (authorMatches.Count > 0)
+            s.AuthorAvgScore = authorMatches.Average(t => (double)t.Me!.Score);
+
+        var scorePerMin = authorMatches
+            .Where(t => t.m.TimePlayedSec > 0)
+            .Select(t => t.Me!.Score * 60.0 / t.m.TimePlayedSec)
+            .ToList();
+        if (scorePerMin.Count > 0)
+            s.AvgAuthorScorePerMin = scorePerMin.Average();
+
+        var nations = new Dictionary<string, GroupStats>(StringComparer.OrdinalIgnoreCase);
+        var classes = new Dictionary<string, GroupStats>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, me) in authorMatches)
+        {
+            string nation = PrettifyCountry(me!.Country);
+            foreach (var c in me.Crafts)
+            {
+                AddGroup(nations, nation, me.Kills, me.Deaths);
+                AddGroup(classes, PrettifyCraftType(c.Type), me.Kills, me.Deaths);
+            }
+        }
+        s.MyNations = nations.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
+        s.MyClasses = classes.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
 
         var ranks = new List<int>();
         var topPercents = new List<double>();
@@ -406,8 +445,83 @@ public static class StatsEngine
         }
         s.TeamImbalanceHistogram = BuildHistogram(imbalances, 0.3, -3.0, 3.0);
 
+        var results = withResult
+            .OrderBy(m => m.StartTimeUtc)
+            .Select(m => m.StatusRaw == "success")
+            .ToList();
+        int cw = 0, lw = 0, cl = 0, ll = 0;
+        foreach (var win in results)
+        {
+            if (win)
+            {
+                cw++;
+                cl = 0;
+                if (cw > lw) lw = cw;
+            }
+            else
+            {
+                cl++;
+                cw = 0;
+                if (cl > ll) ll = cl;
+            }
+        }
+        s.LongestWinStreak = lw;
+        s.LongestLossStreak = ll;
+        s.CurrentStreak = cw > 0 ? cw : -cl;
+
+        var upCounts = analysed
+            .Where(m => m.MyLineupBr is double my && m.LocalTeam is int lt)
+            .Select(m => (
+                Above: m.Players.Count(p => p.Team != lt && p.MaxBr is double b && b > my + 0.05),
+                Known: m.Players.Count(p => p.Team != lt && p.MaxBr.HasValue)))
+            .ToList();
+        if (upCounts.Count > 0)
+        {
+            s.AvgEnemiesAboveMyBr = upCounts.Average(x => (double)x.Above);
+            s.AvgKnownEnemies = upCounts.Average(x => (double)x.Known);
+        }
+
         return s;
     }
+
+    private static void AddGroup(Dictionary<string, GroupStats> groups, string name, int kills, int deaths)
+    {
+        if (!groups.TryGetValue(name, out var g))
+        {
+            g = new GroupStats { Name = name };
+            groups[name] = g;
+        }
+        g.Matches++;
+        g.Kills += kills;
+        g.Deaths += deaths;
+    }
+
+    public static string PrettifyCountry(string? country) => country?.ToLowerInvariant() switch
+    {
+        "ussr" => "URSS",
+        "germ" => "Allemagne",
+        "us" => "USA",
+        "uk" => "Royaume-Uni",
+        "fr" => "France",
+        "jp" => "Japon",
+        "it" => "Italie",
+        "cn" => "Chine",
+        "sw" => "Suède",
+        "il" => "Israël",
+        null or "" => "?",
+        _ => country,
+    };
+
+    public static string PrettifyCraftType(string? type) => type?.ToLowerInvariant() switch
+    {
+        "tank" or "tanks" => "Chars",
+        "plane" or "aircraft" or "planes" => "Avions",
+        "helicopter" or "helicopters" => "Hélicos",
+        "ship" or "ships" or "boat" or "torpedo_boat" or "gunboat" or "destroyer"
+            or "cruiser" or "battleship" or "submarine" => "Navires",
+        null or "" => "?",
+        _ => type,
+    };
 
     private static List<DiffBucketStats> BuildDiffBuckets(
         IEnumerable<(double Diff, bool Win, Models.PlayerMatchInfo? Author)> matches)

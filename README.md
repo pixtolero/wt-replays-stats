@@ -20,6 +20,10 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
     « Mon rang » dans la table des matchs)
   - cartes triées avec taux de victoire coloré (rouge < 30 %, vert > 70 %)
   - taux de victoire par heure (locale) et par jour de la semaine
+  - séries de victoires/défaites (plus longues et en cours)
+  - score du joueur local rapporté à la durée du match (score/min)
+  - stats du joueur local par nation et par classe de véhicule
+  - nombre moyen d'ennemis au-dessus de votre BR par match
   - statistiques par carte et par mode
   - détection des véhicules absents de la base BR (carte + tooltip)
   - statistiques du joueur local : kills, morts, assists, score moyen, ratio K/D

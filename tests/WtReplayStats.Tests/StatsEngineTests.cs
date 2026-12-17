@@ -356,6 +356,115 @@ public class StatsEngineTests
         Assert.Equal(1.0 / 3, bulge.WinRate, 5);
     }
 
+    private static DateTime D(int day) => new(2025, 1, day, 12, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void Streaks_ComputedInChronologicalOrder()
+    {
+        var m1 = AuthorMatch(42, 1, 0, 0, 10) with { StatusRaw = "success", StartTimeUtc = D(1) };
+        var m2 = AuthorMatch(42, 1, 0, 0, 10) with { StatusRaw = "success", StartTimeUtc = D(2) };
+        var m3 = AuthorMatch(42, 1, 0, 0, 10) with { StatusRaw = "fail", StartTimeUtc = D(3) };
+        var m4 = AuthorMatch(42, 1, 0, 0, 10) with { StatusRaw = "success", StartTimeUtc = D(4) };
+        var m5 = AuthorMatch(42, 1, 0, 0, 10) with { StatusRaw = "success", StartTimeUtc = D(5) };
+        var m6 = AuthorMatch(42, 1, 0, 0, 10) with { StatusRaw = "success", StartTimeUtc = D(6) };
+
+        var s = StatsEngine.Compute(new[] { m4, m1, m6, m2, m5, m3 });
+
+        Assert.Equal(3, s.LongestWinStreak);
+        Assert.Equal(1, s.LongestLossStreak);
+        Assert.Equal(3, s.CurrentStreak);
+    }
+
+    [Fact]
+    public void AuthorScorePerMin_Computed()
+    {
+        var fast = AuthorMatch(42, 1, 0, 0, 1000) with { TimePlayedSec = 120 };
+        var slow = AuthorMatch(42, 1, 0, 0, 600) with { TimePlayedSec = 300 };
+        var noTime = AuthorMatch(42, 1, 0, 0, 500) with { TimePlayedSec = 0 };
+
+        var s = StatsEngine.Compute(new[] { fast, slow, noTime });
+
+        Assert.Equal(310, s.AvgAuthorScorePerMin!.Value, 5);
+    }
+
+    [Fact]
+    public void NationsAndClasses_GroupedByAuthorLineup()
+    {
+        var m = new ReplayMatch
+        {
+            FileName = "nat.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "success",
+            Players =
+            {
+                new PlayerMatchInfo
+                {
+                    Name = "me", Id = 42, Team = 1, Kills = 4, Deaths = 2, Country = "ussr",
+                    Crafts =
+                    {
+                        new CraftInfo { Name = "t34", Type = "TANK", Br = 5.7 },
+                        new CraftInfo { Name = "il2", Type = "PLANE", Br = 4.0 },
+                    },
+                },
+                new PlayerMatchInfo
+                {
+                    Name = "e", Id = 2, Team = 2, Kills = 1, Deaths = 1,
+                    Crafts = { new CraftInfo { Name = "x", Br = 5.7 } },
+                },
+            },
+        };
+
+        var s = StatsEngine.Compute(new[] { m });
+
+        var urss = s.MyNations.Single();
+        Assert.Equal("URSS", urss.Name);
+        Assert.Equal(2, urss.Matches);
+        Assert.Equal(4, urss.Kills);
+        Assert.Equal(2, urss.Deaths);
+        Assert.Equal(2.0, urss.Kd!.Value, 5);
+        Assert.Equal(2, s.MyClasses.Count);
+        Assert.Equal("Avions", s.MyClasses[0].Name);
+        Assert.Equal("Chars", s.MyClasses[1].Name);
+    }
+
+    [Fact]
+    public void EnemiesAboveMyBr_Counted()
+    {
+        var m = new ReplayMatch
+        {
+            FileName = "up.wrpl",
+            AuthorUserId = "42",
+            StatusRaw = "success",
+            MyLineupBr = 6.0,
+            LocalTeam = 1,
+            Players =
+            {
+                new PlayerMatchInfo { Name = "me", Id = 42, Team = 1, Score = 10, Crafts = { new CraftInfo { Name = "v", Br = 6.0 } } },
+                new PlayerMatchInfo { Name = "a", Id = 2, Team = 2, Score = 5, Crafts = { new CraftInfo { Name = "x", Br = 6.5 } } },
+                new PlayerMatchInfo { Name = "b", Id = 3, Team = 2, Score = 5, Crafts = { new CraftInfo { Name = "y", Br = 6.0 } } },
+                new PlayerMatchInfo { Name = "c", Id = 4, Team = 2, Score = 5, Crafts = { new CraftInfo { Name = "z" } } },
+            },
+        };
+
+        var s = StatsEngine.Compute(new[] { m });
+
+        Assert.Equal(1, s.AvgEnemiesAboveMyBr!.Value, 5);
+        Assert.Equal(2, s.AvgKnownEnemies!.Value, 5);
+    }
+
+    [Fact]
+    public void PrettifyCountryAndCraftType_MapKnownValues()
+    {
+        Assert.Equal("Allemagne", StatsEngine.PrettifyCountry("germ"));
+        Assert.Equal("URSS", StatsEngine.PrettifyCountry("USSR"));
+        Assert.Equal("?", StatsEngine.PrettifyCountry(""));
+        Assert.Equal("Chars", StatsEngine.PrettifyCraftType("TANK"));
+        Assert.Equal("Avions", StatsEngine.PrettifyCraftType("plane"));
+        Assert.Equal("Hélicos", StatsEngine.PrettifyCraftType("Helicopter"));
+        Assert.Equal("Navires", StatsEngine.PrettifyCraftType("torpedo_boat"));
+        Assert.Equal("mystery", StatsEngine.PrettifyCraftType("mystery"));
+    }
+
     [Fact]
     public void Fixtures_IdentifyLocalPlayer()
     {

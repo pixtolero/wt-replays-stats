@@ -276,6 +276,12 @@ public partial class MainWindow : Window
         AddCard("Taux de victoire", s.Wins + s.Losses > 0
             ? $"{s.WinRate * 100:0}% ({s.Wins}V/{s.Losses}D)" : "—");
         AddCard("Sans résultat", (s.AnalysedMatches - s.Wins - s.Losses).ToString());
+        AddCard("Série actuelle", s.CurrentStreak > 0 ? $"{s.CurrentStreak}V"
+            : s.CurrentStreak < 0 ? $"{-s.CurrentStreak}D" : "—",
+            valueBrush: s.CurrentStreak > 0 ? MatchRow.WinBrush
+                : s.CurrentStreak < 0 ? MatchRow.UpTierBrush : null);
+        AddCard("Plus longue série V", s.LongestWinStreak.ToString(), valueBrush: MatchRow.WinBrush);
+        AddCard("Plus longue série D", s.LongestLossStreak.ToString(), valueBrush: MatchRow.UpTierBrush);
         AddCard("Diff. BR moyenne", FmtSigned(s.AvgBrDiff), MatchRow.DiffBrush(s.AvgBrDiff));
         AddCard("Diff. BR max moy.", FmtSigned(s.AvgBrDiffMax), MatchRow.DiffBrush(s.AvgBrDiffMax));
         AddCard("Diff. BR max vue", FmtSigned(s.MaxBrDiffSeen), MatchRow.DiffBrush(s.MaxBrDiffSeen));
@@ -293,6 +299,12 @@ public partial class MainWindow : Window
         AddCard("Mes morts", s.AuthorMatches > 0 ? s.AuthorDeaths.ToString() : "—");
         AddCard("Mes assists", s.AuthorMatches > 0 ? s.AuthorAssists.ToString() : "—");
         AddCard("Mon score (moy.)", s.AuthorMatches > 0 ? s.AuthorAvgScore.ToString("0", CultureInfo.InvariantCulture) : "—");
+        AddCard("Mon score/min", s.AvgAuthorScorePerMin is double spm
+            ? spm.ToString("0", CultureInfo.InvariantCulture) : "—",
+            tooltip: "Score moyen rapporté à la durée du match (points par minute).");
+        AddCard("Ennemis uptierés (moy.)", s.AvgEnemiesAboveMyBr is double up && s.AvgKnownEnemies is double kn
+            ? $"{up:0.0} / {kn:0.0}" : "—",
+            tooltip: "Ennemis au-dessus de votre BR par match (sur le total des ennemis au BR connu).");
         AddCard("Mon rang moyen", s.AvgAuthorRank is double ar
             ? $"{ar:0.0}e (top {s.AvgAuthorTopPercent * 100:0}%)"
             : "—",
@@ -397,6 +409,20 @@ public partial class MainWindow : Window
                 $"{dayNames[((int)d.Day + 6) % 7]} — {d.Matches} match(s), WR {d.WinRate * 100:0}% ({d.Wins}V/{d.Matches - d.Wins}D)");
         }
 
+        ByNationsList.Items.Clear();
+        foreach (var g in s.MyNations.Take(12))
+        {
+            ByNationsList.Items.Add($"{g.Name} — {g.Matches} ligne(s)" +
+                                    (g.Kd is double kd ? $", K/D {kd:0.00} ({g.Kills}/{g.Deaths})" : ""));
+        }
+
+        ByClassesList.Items.Clear();
+        foreach (var g in s.MyClasses.Take(12))
+        {
+            ByClassesList.Items.Add($"{g.Name} — {g.Matches} ligne(s)" +
+                                    (g.Kd is double kd ? $", K/D {kd:0.00} ({g.Kills}/{g.Deaths})" : ""));
+        }
+
         static string ModeLabel(string mode) => mode switch
         {
             "arcade" => "Arcade",
@@ -471,8 +497,10 @@ public partial class MainWindow : Window
         if (me is null)
             return "Mon score        : joueur local non identifié";
         var rank = AuthorRank(m) is { } r ? $" — rang {r.Rank}/{r.Size} de l'équipe" : "";
+        var spm = m.TimePlayedSec > 0
+            ? $", {me.Score * 60.0 / m.TimePlayedSec:0} score/min" : "";
         return $"Mon score        : {me.Kills} kill(s), {me.Deaths} mort(s), {me.Assists} assist(s), " +
-               $"score {me.Score} — K/D {FmtKd(me)}{rank}";
+               $"score {me.Score}{spm} — K/D {FmtKd(me)}{rank}";
     }
 
     private static string BuildDetails(ReplayMatch m)
@@ -510,6 +538,13 @@ public partial class MainWindow : Window
         if (me is { SquadId: var sq } && sq != 0)
             lines.Insert(lines.Count - 4,
                 $"Mon escouade     : {m.Players.Count(p => p.Team == me.Team && p.SquadId == sq)} joueur(s) (id {sq})");
+        if (m.MyLineupBr is double myBr && m.LocalTeam is int lt)
+        {
+            int above = m.Players.Count(p => p.Team != lt && p.MaxBr is double b && b > myBr + 0.05);
+            int known = m.Players.Count(p => p.Team != lt && p.MaxBr.HasValue);
+            lines.Insert(lines.Count - 2,
+                $"Ennemis uptierés : {above} / {known} (BR au-dessus du vôtre)");
+        }
         var unknown = m.Players.SelectMany(p => p.Crafts)
             .Where(c => !c.Br.HasValue)
             .Select(c => c.Name)
