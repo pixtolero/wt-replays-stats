@@ -262,6 +262,12 @@
                         </TextBlock>
                         <TextBlock x:Name="AboutVersionInfo" TextWrapping="Wrap" Margin="0,12,0,4" FontWeight="SemiBold"/>
                         <TextBlock x:Name="AboutDbInfo" TextWrapping="Wrap" Margin="0,4,0,8" Foreground="#666"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="BrUpdateButton" Content="Mettre à jour la base BR"
+                                    Click="OnUpdateBr" Padding="10,4" VerticalAlignment="Top"/>
+                            <TextBlock x:Name="BrUpdateInfo" Margin="10,2,0,0" VerticalAlignment="Center"
+                                       Foreground="#555" TextWrapping="Wrap" MaxWidth="600"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

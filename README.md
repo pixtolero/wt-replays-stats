@@ -41,6 +41,8 @@ taux de victoire, temps d'attente en file, cartes et modes joués…
 - Export CSV
 - Base véhicules → BR intégrée (extraite du datamine, mise à jour possible via
   un fichier `brdb.json` à côté de l'exécutable)
+- Bouton « Mettre à jour la base BR » (onglet À propos) : télécharge le
+  `wpcost` du datamine et régénère la base si le jeu a changé les BR
 
 ## Utilisation
 
@@ -92,8 +94,8 @@ grille. Couleurs : **vert** = downtiered (ennemis en moyenne plus faibles),
 
 - Les replays serveur (sans bloc de résultats) ne comptent que dans le total.
 - Le « résultat » (victoire/défaite) correspond au joueur qui a enregistré le replay.
-- Les BR évoluent à chaque patch : régénérez `brdb.json` (ou attendez une mise à
-  jour de l'application) pour rester exact.
+- Les BR évoluent à chaque patch : utilisez le bouton « Mettre à jour la base
+  BR » (onglet À propos) pour recharger la base depuis le datamine.
 
 ## Licences
 

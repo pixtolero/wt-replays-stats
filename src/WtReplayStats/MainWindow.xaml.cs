@@ -82,7 +82,7 @@ public sealed class DiffBucketRow
 
 public partial class MainWindow : Window
 {
-    private readonly BrDatabase _brDb = BrDatabase.LoadWithOverride();
+    private BrDatabase _brDb = BrDatabase.LoadWithOverride();
     private List<ReplayMatch> _matches = new();
 
     public MainWindow()
@@ -108,6 +108,30 @@ public partial class MainWindow : Window
         {
             AboutVersionInfo.Text = $"Version installée : {Services.NewVersionCheck.Current} " +
                                     "(vérification de mise à jour indisponible : pas de connexion ?)";
+        }
+    }
+
+    private async void OnUpdateBr(object sender, RoutedEventArgs e)
+    {
+        BrUpdateButton.IsEnabled = false;
+        BrUpdateInfo.Text = "Téléchargement du datamine (~35 Mo)…";
+        try
+        {
+            var result = await Services.BrUpdateService.UpdateAsync(_brDb);
+            if (result.Changed)
+            {
+                _brDb = BrDatabase.LoadWithOverride();
+                UpdateDbInfo();
+            }
+            BrUpdateInfo.Text = result.Success ? result.Message : "Échec de la mise à jour.";
+        }
+        catch (Exception ex)
+        {
+            BrUpdateInfo.Text = "Échec de la mise à jour : " + ex.Message;
+        }
+        finally
+        {
+            BrUpdateButton.IsEnabled = true;
         }
     }
 
