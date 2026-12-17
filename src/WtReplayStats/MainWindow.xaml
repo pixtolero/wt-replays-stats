@@ -37,7 +37,15 @@
                 <ComboBoxItem Content="Dossier analysé" IsSelected="True"/>
                 <ComboBoxItem Content="Historique complet"/>
             </ComboBox>
-            <TextBlock Text="Du" VerticalAlignment="Center" Margin="12,0,4,0"/>
+            <TextBlock Text="Période :" VerticalAlignment="Center" Margin="12,0,4,0"/>
+            <ComboBox x:Name="PresetBox" Width="145" Height="26" SelectionChanged="OnPresetChanged">
+                <ComboBoxItem Content="Personnalisée" IsSelected="True"/>
+                <ComboBoxItem Content="7 derniers jours" Tag="7d"/>
+                <ComboBoxItem Content="30 derniers jours" Tag="30d"/>
+                <ComboBoxItem Content="Ce mois" Tag="month"/>
+                <ComboBoxItem Content="Le mois dernier" Tag="lastmonth"/>
+            </ComboBox>
+            <TextBlock Text="Du" VerticalAlignment="Center" Margin="6,0,4,0"/>
             <DatePicker x:Name="FromPicker" Width="118" SelectedDateChanged="OnFilterChanged"/>
             <TextBlock Text="au" VerticalAlignment="Center" Margin="6,0,4,0"/>
             <DatePicker x:Name="ToPicker" Width="118" SelectedDateChanged="OnFilterChanged"/>

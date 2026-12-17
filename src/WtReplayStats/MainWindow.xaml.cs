@@ -506,7 +506,48 @@ public partial class MainWindow : Window
     {
         if (_updatingFilters || SourceBox is null || MapBox is null)
             return;
+        if (sender is DatePicker && PresetBox is { SelectedIndex: > 0 })
+        {
+            _updatingFilters = true;
+            PresetBox.SelectedIndex = 0;
+            _updatingFilters = false;
+        }
         RefreshMapFilter();
+        RefreshView();
+    }
+
+    private void OnPresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingFilters || PresetBox is null || FromPicker is null)
+            return;
+        var tag = (PresetBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        var today = DateTime.Today;
+        _updatingFilters = true;
+        switch (tag)
+        {
+            case "7d":
+                FromPicker.SelectedDate = today.AddDays(-6);
+                ToPicker.SelectedDate = today;
+                break;
+            case "30d":
+                FromPicker.SelectedDate = today.AddDays(-29);
+                ToPicker.SelectedDate = today;
+                break;
+            case "month":
+                FromPicker.SelectedDate = new DateTime(today.Year, today.Month, 1);
+                ToPicker.SelectedDate = today;
+                break;
+            case "lastmonth":
+                var first = new DateTime(today.Year, today.Month, 1);
+                FromPicker.SelectedDate = first.AddMonths(-1);
+                ToPicker.SelectedDate = first.AddDays(-1);
+                break;
+            default:
+                FromPicker.SelectedDate = null;
+                ToPicker.SelectedDate = null;
+                break;
+        }
+        _updatingFilters = false;
         RefreshView();
     }
 
