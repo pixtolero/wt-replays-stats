@@ -87,7 +87,7 @@ public class HistoryTests
             var e2bis = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
 
             Assert.Equal(2, HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e1, e2, e2bis }, path));
-            Assert.Equal(2, HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e2 }, path));
+            Assert.Equal(0, HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e2 }, path));
 
             var loaded = HistoryStore.Load(path);
             Assert.Equal(2, loaded.Count);
