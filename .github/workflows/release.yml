@@ -58,9 +58,25 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $exe = Get-Command gh -ErrorAction SilentlyContinue
           if (-not $exe) { choco install gh -y }
-          gh release create "$env:GITHUB_REF_NAME" `
-            --repo "$env:GITHUB_REPOSITORY" `
-            --title "$env:GITHUB_REF_NAME" `
-            --generate-notes `
-            "$env:RUNNER_TEMP\WtReplayStats-win-x64.zip" `
+          $tag = $env:GITHUB_REF_NAME
+          $notes = "$env:RUNNER_TEMP\notes.md"
+          $raw = if (Test-Path RELEASE_NOTES.md) { Get-Content RELEASE_NOTES.md -Raw } else { '' }
+          if ($raw -match "(?ms)^##\s+$([regex]::Escape($tag))\b.*?\r?\n(.*?)(?=\r?\n##\s+v|\z)") {
+            Set-Content -Path $notes -Value $Matches[1].Trim() -Encoding utf8
+          } else {
+            Set-Content -Path $notes -Value '' -Encoding utf8
+          }
+          $assets = @(
+            "$env:RUNNER_TEMP\WtReplayStats-win-x64.zip",
             "$env:RUNNER_TEMP\WtReplayStats-win-x64-light.zip"
+          )
+          if ((Get-Item $notes).Length -gt 2) {
+            gh release create "$tag" --repo "$env:GITHUB_REPOSITORY" --title "$tag" --notes-file "$notes" $assets
+          } else {
+            gh release create "$tag" --repo "$env:GITHUB_REPOSITORY" --title "$tag" --generate-notes $assets
+          }
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "La release existe déjà : mise à jour des notes et des assets."
+            gh release edit "$tag" --repo "$env:GITHUB_REPOSITORY" --title "$tag" --notes-file "$notes"
+            gh release upload "$tag" --repo "$env:GITHUB_REPOSITORY" --clobber $assets
+          }
