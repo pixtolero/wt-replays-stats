@@ -15,7 +15,7 @@ public sealed class HistoryAggregate
     public int Kills { get; set; }
     public int Deaths { get; set; }
     public int Assists { get; set; }
-    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : null;
     public double? AvgScore { get; set; }
     public double? AvgScorePerMin { get; set; }
 
