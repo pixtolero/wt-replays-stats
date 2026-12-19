@@ -61,6 +61,29 @@ public class BrUpdateServiceTests
         Assert.False(doc.RootElement.TryGetProperty("not_an_object", out _));
     }
 
+    [Theory]
+    [InlineData(0, 5000, false)]      // base vide : refusée
+    [InlineData(10, 5000, false)]     // base très amputée : refusée
+    [InlineData(2499, 5000, false)]   // juste sous la moitié
+    [InlineData(2500, 5000, true)]    // moitié : acceptée
+    [InlineData(5200, 5000, true)]    // base qui grandit : acceptée
+    [InlineData(1, 0, true)]          // pas de référence : tout non vide est accepté
+    [InlineData(0, 0, false)]         // jamais une base vide
+    public void IsPlausibleSize_RejectsEmptyOrTruncatedBases(int newCount, int referenceCount, bool expected)
+    {
+        Assert.Equal(expected, BrDatabase.IsPlausibleSize(newCount, referenceCount));
+    }
+
+    [Fact]
+    public void Generate_OnUnexpectedDocument_YieldsZeroEntries_SoItCanBeRejected()
+    {
+        var (json, count) = BrUpdateService.GenerateBrJson(JsonDocument.Parse("""{ "message": "Not Found", "status": 404 }"""));
+
+        Assert.Equal(0, count);
+        Assert.False(BrDatabase.IsPlausibleSize(count, BrDatabase.LoadDefault().Count));
+        Assert.Equal("{}", json.Replace(" ", "").Replace("\r", "").Replace("\n", ""));
+    }
+
     [Fact]
     public void Matches_DetectsIdenticalAndDifferentBases()
     {

@@ -101,6 +101,94 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Store_CorruptFile_IsBackedUpAndNotSilentlyLost()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{ this is not valid json");
+
+            Assert.Empty(HistoryStore.Load(path));
+
+            var backups = Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".corrupt-*");
+            try
+            {
+                Assert.Single(backups);
+                Assert.Equal("{ this is not valid json", File.ReadAllText(backups[0]));
+            }
+            finally
+            {
+                foreach (var b in backups)
+                    File.Delete(b);
+            }
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void Store_MergeAfterFailedLoad_DoesNotEraseExistingHistory()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var e1 = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var e2 = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+            HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e1 }, path);
+
+            // L'appelant a une liste « existante » vide (par exemple après un échec de lecture) :
+            // le contenu du disque doit tout de même être conservé.
+            Assert.Equal(1, HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e2 }, path));
+
+            Assert.Equal(2, HistoryStore.Load(path).Count);
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void Store_DuplicateKeysInExistingList_DoNotThrow()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var a = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var b = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var c = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+
+            Assert.Equal(1, HistoryStore.MergeAndSave(new List<HistoryEntry> { a, b }, new[] { c }, path));
+            Assert.Equal(2, HistoryStore.Load(path).Count);
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void Store_Save_LeavesNoTemporaryFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var e1 = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e1 }, path);
+            HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e1 }, path);
+
+            Assert.True(File.Exists(path));
+            Assert.False(File.Exists(path + ".tmp"));
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
     public void HistoryStats_ComputesPersonalAggregates()
     {
         var win = HistoryMapper.FromMatch(Match(42, "success", 1))!;

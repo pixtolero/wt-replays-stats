@@ -170,7 +170,7 @@ public static partial class L
         ["about_how"] = "Die vom Client aufgezeichneten Replays (Ordner „Documents\\My Games\\WarThunder\\Replays“) enthalten die Spielerliste, deren Teams und Aufstellungen. Die Battle Ratings stammen aus einer integrierten Datenbank aus den Spieldateien (Datamine). Aktualisieren Sie die App nach großen BR-Änderungen.",
         ["about_notes_title"] = "Hinweise",
         ["about_notes"] = "• Nur Client-Replays (mit Ergebnis) werden im Detail analysiert; Server-Replays zählen nur zur Gesamtzahl. • Das „Ergebnis“ bezieht sich auf den Spieler, der das Replay aufgenommen hat. • Sehr alte Replays enthalten möglicherweise nicht alle Informationen.",
-        ["about_db_fmt"] = "Battle-Rating-Datenbank: {0} Fahrzeuge (Quelle: Datamine {1}). Eine externe Datei „brdb.json“ neben der ausführbaren Datei ersetzt die integrierte Datenbank.",
+        ["about_db_fmt"] = "Battle-Rating-Datenbank: {0} Fahrzeuge (Quelle: Datamine {1}). Eine externe Datei „brdb.json“ in %LOCALAPPDATA%\\WtReplayStats ersetzt die integrierte Datenbank.",
         ["br_update_downloading"] = "Datamine wird heruntergeladen (~35 MB)…",
         ["br_up_to_date"] = "BR-Datenbank ist bereits aktuell.",
         ["br_updated_fmt"] = "BR-Datenbank aktualisiert: {0} Fahrzeuge. Führen Sie eine neue Analyse aus, um sie zu nutzen.",

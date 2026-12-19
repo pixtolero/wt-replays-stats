@@ -48,7 +48,7 @@ la tasa de victoria, la espera en cola, los mapas y los modos jugados…
   — o fechas personalizadas), modo y mapa, aplicados a las estadísticas y a la tabla
 - Exportación CSV
 - Base integrada vehículo → BR (extraída del datamine, actualizable mediante
-  un archivo `brdb.json` junto al ejecutable)
+  un archivo `brdb.json` en `%LOCALAPPDATA%\WtReplayStats`)
 - Botón «Actualizar base de BR» (pestaña Acerca de): descarga el `wpcost` del
   datamine y regenera la base si el juego cambió los BR
 - Interfaz disponible en **francés, inglés, español, alemán, italiano y ruso**
