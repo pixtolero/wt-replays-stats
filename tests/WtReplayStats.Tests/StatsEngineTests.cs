@@ -574,6 +574,8 @@ public class StatsEngineTests
         var match = AuthorMatch(42, 5, 0, 1, 1000) with { MapName = "Test map" };
         match.Players[0].Country = "fr";
         match.Players[0].Crafts.Add(new CraftInfo { Name = "test_tank", Type = "tank" });
+        // The map K/D aggregates every player, so keep the opponent at zero deaths too.
+        match.Players[1].Deaths = 0;
 
         var stats = StatsEngine.Compute(new[] { match });
 
