@@ -22,7 +22,7 @@ public sealed class MapStats
     public double? AvgBrDiff { get; set; }
     public int Kills { get; set; }
     public int Deaths { get; set; }
-    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : null;
 }
 
 public sealed class ModeStats
@@ -42,7 +42,7 @@ public sealed class DiffBucketStats
     public int Kills { get; set; }
     public int Deaths { get; set; }
     public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
-    public double? Kd => Kills + Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+    public double? Kd => Kills + Deaths > 0 ? (double)Kills / Deaths : null;
 }
 
 public sealed class HourStats
@@ -70,7 +70,7 @@ public sealed class PlayerStats
     public int Deaths { get; set; }
     public int Assists { get; set; }
     public double AvgScore { get; set; }
-    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : null;
 }
 
 public sealed class VehicleStats
@@ -80,7 +80,7 @@ public sealed class VehicleStats
     public int Kills { get; set; }
     public int Deaths { get; set; }
     public double AvgScore { get; set; }
-    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : null;
 }
 
 public sealed class GroupStats
@@ -89,7 +89,7 @@ public sealed class GroupStats
     public int Matches { get; set; }
     public int Kills { get; set; }
     public int Deaths { get; set; }
-    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : (Kills > 0 ? Kills : null);
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : null;
 }
 
 public sealed class AggregateStats
@@ -126,9 +126,7 @@ public sealed class AggregateStats
     public int AuthorDeaths { get; set; }
     public int AuthorAssists { get; set; }
     public double AuthorAvgScore { get; set; }
-    public double? AuthorKd => AuthorDeaths > 0
-        ? (double)AuthorKills / AuthorDeaths
-        : (AuthorKills > 0 ? AuthorKills : null);
+    public double? AuthorKd => AuthorDeaths > 0 ? (double)AuthorKills / AuthorDeaths : null;
 
     public List<PlayerStats> TopPlayers { get; set; } = new();
     public List<VehicleStats> Vehicles { get; set; } = new();
