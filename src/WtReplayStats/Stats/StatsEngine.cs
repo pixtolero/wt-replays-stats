@@ -42,7 +42,7 @@ public sealed class DiffBucketStats
     public int Kills { get; set; }
     public int Deaths { get; set; }
     public double WinRate => Matches > 0 ? (double)Wins / Matches : 0;
-    public double? Kd => Kills + Deaths > 0 ? (double)Kills / Deaths : null;
+    public double? Kd => Deaths > 0 ? (double)Kills / Deaths : null;
 }
 
 public sealed class HourStats
