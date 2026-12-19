@@ -48,7 +48,7 @@ Wartezeit, Karten und Moden…
   und Tabelle
 - CSV-Export
 - Integrierte Fahrzeug→BR-Datenbank (aus dem Datamine extrahiert, Updates
-  über eine Datei `brdb.json` neben der ausführbaren Datei möglich)
+  über eine Datei `brdb.json` in `%LOCALAPPDATA%\WtReplayStats` möglich)
 - Button „BR-Datenbank aktualisieren“ (Tab Über): lädt den `wpcost` des
   Datamine herunter und baut die Datenbank neu, wenn das Spiel die BRs geändert hat
 - Oberfläche verfügbar in **Französisch, Englisch, Spanisch, Deutsch,

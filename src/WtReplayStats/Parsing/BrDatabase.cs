@@ -53,6 +53,11 @@ public sealed class BrDatabase
                             : null;
                     db._entries[prop.Name] = new BrEntry(Get("ab"), Get("rb"), Get("sb"));
                 }
+                // Une base externe vide ou amputée (téléchargement raté, fichier tronqué)
+                // ne doit pas masquer la base intégrée.
+                var embedded = LoadDefault();
+                if (!IsPlausibleSize(db.Count, embedded.Count))
+                    return embedded;
                 db.SourceVersion = "fichier externe";
                 return db;
             }
@@ -63,6 +68,13 @@ public sealed class BrDatabase
         }
         return LoadDefault();
     }
+
+    /// <summary>
+    /// Une base de <paramref name="newCount"/> véhicules est jugée plausible si elle n'est pas vide
+    /// et ne contient pas moins de la moitié des véhicules de la base de référence.
+    /// </summary>
+    public static bool IsPlausibleSize(int newCount, int referenceCount) =>
+        newCount > 0 && (referenceCount <= 0 || newCount >= referenceCount / 2);
 
     public static string GetUserDatabasePath() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

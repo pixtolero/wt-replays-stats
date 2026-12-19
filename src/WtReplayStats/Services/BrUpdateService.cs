@@ -43,12 +43,25 @@ public static class BrUpdateService
         using var wpcost = JsonDocument.Parse(stream);
 
         var (json, count) = GenerateBrJson(wpcost);
+        // Garde-fou : une réponse vide ou très réduite (format inattendu, erreur côté source)
+        // ne doit jamais remplacer la base existante.
+        if (!BrDatabase.IsPlausibleSize(count, current.Count))
+            return new BrUpdateResult
+            {
+                Success = false,
+                Message = $"Base BR ignorée : {count} véhicules seulement (base actuelle : {current.Count}).",
+                Count = count,
+            };
+
         if (Matches(current, json) && current.Count == count)
             return new BrUpdateResult { Success = true, Message = "Base BR déjà à jour.", Count = count };
 
         var path = BrDatabase.GetUserDatabasePath();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await File.WriteAllTextAsync(path, json, new UTF8Encoding(false));
+        // Écriture atomique : un fichier temporaire puis remplacement.
+        var tmp = path + ".tmp";
+        await File.WriteAllTextAsync(tmp, json, new UTF8Encoding(false));
+        File.Move(tmp, path, overwrite: true);
         return new BrUpdateResult
         {
             Success = true,

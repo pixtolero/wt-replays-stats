@@ -47,7 +47,7 @@ win rate, queue wait time, maps and modes played…
   mode and map, applied to the statistics and the grid
 - CSV export
 - Built-in vehicle → BR database (extracted from the datamine, can be
-  updated via a `brdb.json` file next to the executable)
+  updated via a `brdb.json` file in `%LOCALAPPDATA%\WtReplayStats`)
 - "Update BR database" button (About tab): downloads the datamine `wpcost`
   and rebuilds the database if the game changed the BRs
 - Interface available in **French, English, Spanish, German, Italian and
