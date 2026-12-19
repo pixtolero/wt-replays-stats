@@ -146,4 +146,20 @@ public class HistoryTests
         Assert.Equal(1, bucket.Wins);
         Assert.Equal(2.0, bucket.Kd!.Value, 5);
     }
+
+    [Fact]
+    public void HistoryStats_KdIsUndefinedWhenThereAreNoDeaths()
+    {
+        var entry = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+        entry.Kills = 5;
+        entry.Deaths = 0;
+
+        var stats = HistoryStats.Compute(new[] { entry });
+
+        Assert.Null(stats.Kd);
+        Assert.Null(stats.Maps.Single().Kd);
+        Assert.Null(stats.Nations.Single().Kd);
+        Assert.Null(stats.Classes.Single().Kd);
+        Assert.Null(stats.WinRateByDiff.Single(b => b.Matches == 1).Kd);
+    }
 }
