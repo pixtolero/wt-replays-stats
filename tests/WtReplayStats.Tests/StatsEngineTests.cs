@@ -567,4 +567,24 @@ public class StatsEngineTests
         Assert.Empty(s.UnknownVehicles);
         Assert.Equal(2, s.WinRateByDiff.Sum(b => b.Matches));
     }
+
+    [Fact]
+    public void KillDeathRatios_AreUndefinedWhenThereAreNoDeaths()
+    {
+        var match = AuthorMatch(42, 5, 0, 1, 1000) with { MapName = "Test map" };
+        match.Players[0].Country = "fr";
+        match.Players[0].Crafts.Add(new CraftInfo { Name = "test_tank", Type = "tank" });
+        // The map K/D aggregates every player, so keep the opponent at zero deaths too.
+        match.Players[1].Deaths = 0;
+
+        var stats = StatsEngine.Compute(new[] { match });
+
+        Assert.Null(stats.AuthorKd);
+        Assert.Null(stats.TopPlayers.Single(p => p.Name == "me").Kd);
+        Assert.Null(stats.Maps.Single(m => m.Map == "Test map").Kd);
+        Assert.Null(stats.MyNations.Single(n => n.Name == "France").Kd);
+        Assert.Null(stats.MyClasses.Single(c => c.Name == "Chars").Kd);
+        Assert.Null(StatsEngine.BuildDiffBuckets(new[] { (Diff: 0.0, Win: true, Kills: 5, Deaths: 0) })
+            .Single(b => b.Matches == 1).Kd);
+    }
 }

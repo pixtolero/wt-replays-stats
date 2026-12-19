@@ -42,4 +42,17 @@ public class BlkReaderTests
         Assert.Throws<InvalidDataException>(() => BlkReader.ParseFat(new byte[] { 0x03, 0x00 }));
         Assert.Throws<InvalidDataException>(() => BlkReader.ParseFat(Array.Empty<byte>()));
     }
+
+    [Fact]
+    public void RejectsTruncatedUleb128()
+    {
+        Assert.Throws<InvalidDataException>(() => BlkReader.ParseFat(new byte[] { 0x01, 0x80 }));
+    }
+
+    [Fact]
+    public void RejectsUleb128Overflow()
+    {
+        var data = new byte[] { 0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x02 };
+        Assert.Throws<InvalidDataException>(() => BlkReader.ParseFat(data));
+    }
 }

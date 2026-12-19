@@ -17,8 +17,8 @@ public sealed class BrUpdateResult
 /// <summary>
 /// Met à jour la base véhicules → BR depuis le datamine public de gszabi99
 /// (char.vromfs.bin_u/config/wpcost.blkx) : télécharge le fichier, régénère
-/// le JSON (economicRank / 3 + 1, repli sur les rangs navals) et l'écrit à
-/// côté de l'exécutable si la base intégrée diffère.
+/// le JSON (economicRank / 3 + 1, repli sur les rangs navals) et l'écrit
+/// dans le dossier utilisateur si la base intégrée diffère.
 /// </summary>
 public static class BrUpdateService
 {
@@ -46,7 +46,8 @@ public static class BrUpdateService
         if (Matches(current, json) && current.Count == count)
             return new BrUpdateResult { Success = true, Message = "Base BR déjà à jour.", Count = count };
 
-        var path = Path.Combine(AppContext.BaseDirectory, "brdb.json");
+        var path = BrDatabase.GetUserDatabasePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, json, new UTF8Encoding(false));
         return new BrUpdateResult
         {

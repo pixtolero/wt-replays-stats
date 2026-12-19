@@ -35,12 +35,12 @@ public sealed class BrDatabase
         return db;
     }
 
-    /// <summary>Charge une base externe (brdb.json à côté de l'exécutable) si elle existe.</summary>
+    /// <summary>Charge une base externe depuis le dossier utilisateur si elle existe.</summary>
     public static BrDatabase LoadWithOverride()
     {
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "brdb.json");
+            var path = GetUserDatabasePath();
             if (File.Exists(path))
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
@@ -63,6 +63,10 @@ public sealed class BrDatabase
         }
         return LoadDefault();
     }
+
+    public static string GetUserDatabasePath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "WtReplayStats", "brdb.json");
 
     public double? GetBr(string vehicle, string mode)
     {

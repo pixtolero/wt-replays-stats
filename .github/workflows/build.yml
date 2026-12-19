@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -43,18 +43,31 @@ jobs:
           name: WtReplayStats-win-x64
           path: publish/
 
-      # Publie des liens de téléchargement directs (branche dist) pour les
-      # testeurs : les artefacts CI exigent d'être connecté, pas les fichiers
-      # d'un dépôt public. Déclenché par [dist] dans le message de commit.
-      - name: Publish exe léger (framework-dependent)
-        if: contains(github.event.head_commit.message, '[dist]')
-        run: >
-          dotnet publish src/WtReplayStats/WtReplayStats.csproj
-          -c Release -r win-x64 --self-contained false
-          -p:PublishSingleFile=true -o publish-fde
+  # La publication de la branche dist est isolée du job qui exécute les tests
+  # et les sources potentiellement fournies par une pull request.
+  publish-dist:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[dist]')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Publish executables
+        run: |
+          dotnet publish src/WtReplayStats/WtReplayStats.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+          dotnet publish src/WtReplayStats/WtReplayStats.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish-fde
 
       - name: Met à jour la branche dist
-        if: contains(github.event.head_commit.message, '[dist]')
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
