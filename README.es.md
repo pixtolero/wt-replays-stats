@@ -88,16 +88,18 @@ La CI de GitHub Actions compila, prueba y publica un `.exe` autónomo (artefacto
 Las repeticiones de cliente `.wrpl` contienen, tras una cabecera fija, un bloque
 de misión BLK y un bloque de resultados BLK (formato binario «FAT») con la
 sección `uiScriptsData/playersInfo`: cada jugador aparece ahí con su equipo, su
-país y su línea. El Battle Rating no se guarda en la repetición: procede de la
-base `brdb.json` (fórmula `economicRank / 3 + 1` del archivo `wpcost` del juego,
-con repliegue a los rangos navales `economicRankShip*`), alineada con la
-versión **2.63.0.5** del datamine (vehículos terrestres, aéreos y **navales**).
+país y su línea. Cada jugador tiene además un rango económico de línea (`mrank`), el que usa el matchmaking para el
+modo jugado: el **BR de la línea** es `mrank / 3 + 1` (redondeado a 0,1). Ese rango es la media
+redondeada de los dos mejores vehículos de la línea, no su máximo, y cada vehículo lleva también su
+propio `mrank`. La base `brdb.json` (fórmula `economicRank / 3 + 1` del archivo `wpcost` del juego,
+alineada con la versión **2.63.0.5** del datamine) solo sirve ya de repliegue para las repeticiones
+antiguas sin `mrank`.
 
 ### Leer las diferencias de BR
 
 Los BR individuales siguen la rejilla del juego (decimales `.0`, `.3`, `.7`).
 Sin embargo, las **diferencias mostradas son medias** — por ejemplo, la media
-de los BR máx. de los ~16 enemigos menos tu BR — por lo que pueden tomar
+de los BR de línea de los ~16 enemigos menos tu BR — por lo que pueden tomar
 valores intermedios (+1.1, −0.6…) que no caen en la rejilla. Colores:
 **verde** = downtier (enemigos más débiles de media), **rojo** = uptier,
 gris = equilibrado (±0.05).
@@ -108,6 +110,18 @@ gris = equilibrado (±0.05).
 - El «resultado» (victoria/derrota) corresponde al jugador que grabó la repetición.
 - Los BR cambian con cada parche: usa el botón «Actualizar base de BR»
   (pestaña Acerca de) para recargar la base desde el datamine.
+
+## Aviso y privacidad
+
+- Proyecto no oficial: no está afiliado a Gaijin Entertainment ni cuenta con su respaldo.
+  *War Thunder* es una marca de Gaijin Entertainment.
+- La aplicación solo **lee** tus archivos de repetición locales: no modifica el juego ni se inyecta
+  en su proceso. Consulta las condiciones de uso de Gaijin Entertainment: el uso de esta herramienta
+  es responsabilidad tuya.
+- Todo se procesa en local. Las únicas peticiones de red van a GitHub (comprobación de nueva versión,
+  actualización de la base de BR).
+- Los apodos de otros jugadores se muestran durante el análisis pero **nunca se guardan**:
+  `history.json` solo contiene tus propias estadísticas.
 
 ## Licencias
 

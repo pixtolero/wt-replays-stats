@@ -88,16 +88,18 @@ auf `main` eine eigenständige `.exe` (Artefakt `WtReplayStats-win-x64`).
 Client-`.wrpl`-Replays enthalten nach einem festen Header einen BLK-Missionsblock
 und einen BLK-Ergebnisblock (binäres „FAT“-Format) mit dem Abschnitt
 `uiScriptsData/playersInfo`: jeder Spieler erscheint dort mit Team, Land und
-Aufstellung. Der Battle Rating ist nicht im Replay gespeichert: er stammt aus
-der Datenbank `brdb.json` (Formel `economicRank / 3 + 1` aus der `wpcost`-Datei
-des Spiels, mit Rückgriff auf die navalen Ränge `economicRankShip*`), abgestimmt
-auf Version **2.63.0.5** des Datamine (Boden-, Luft- und **Seefahrzeuge**).
+Aufstellung. Jeder Spieler hat dort außerdem einen wirtschaftlichen Rang der Aufstellung (`mrank`), den das
+Matchmaking für den gespielten Modus verwendet: Der **Aufstellungs-BR** ist `mrank / 3 + 1` (auf 0,1
+gerundet). Dieser Rang ist der gerundete Durchschnitt der beiden besten Fahrzeuge der Aufstellung,
+nicht deren Maximum; jedes Fahrzeug trägt außerdem seinen eigenen `mrank`. Die Datenbank `brdb.json`
+(Formel `economicRank / 3 + 1` aus der `wpcost`-Datei des Spiels, abgestimmt auf Version **2.63.0.5**
+des Datamine) dient nur noch als Rückgriff für ältere Replays ohne `mrank`.
 
 ### Die BR-Differenzen lesen
 
 Einzelne BRs folgen dem Raster des Spiels (Dezimalstellen `.0`, `.3`, `.7`).
 Die **angezeigten Differenzen sind jedoch Durchschnittswerte** — z. B. der
-Durchschnitt der max. BRs der ~16 Gegner minus Ihr BR — sie können daher
+Durchschnitt der Aufstellungs-BRs der ~16 Gegner minus Ihr BR — sie können daher
 Zwischenwerte annehmen (+1.1, −0.6…), die nicht auf dem Raster liegen.
 Farben: **grün** = Downtier (Gegner im Schnitt schwächer), **rot** = Uptier,
 grau = ausgeglichen (±0.05).
@@ -109,6 +111,18 @@ grau = ausgeglichen (±0.05).
   Replay aufgenommen hat.
 - BRs ändern sich mit jedem Patch: nutzen Sie den Button „BR-Datenbank
   aktualisieren“ (Tab Über), um die Datenbank aus dem Datamine neu zu laden.
+
+## Hinweis und Datenschutz
+
+- Inoffizielles Projekt: Es ist weder mit Gaijin Entertainment verbunden noch von dieser unterstützt.
+  *War Thunder* ist eine Marke von Gaijin Entertainment.
+- Die Anwendung **liest** nur Ihre lokalen Replay-Dateien: Sie verändert das Spiel nicht und greift
+  nicht in dessen Prozess ein. Prüfen Sie die Nutzungsbedingungen von Gaijin Entertainment: Die Nutzung
+  dieses Werkzeugs erfolgt auf eigene Verantwortung.
+- Alles wird lokal verarbeitet. Die einzigen Netzwerkanfragen gehen an GitHub (Prüfung auf neue
+  Version, Aktualisierung der BR-Datenbank).
+- Die Spitznamen anderer Spieler werden während der Analyse angezeigt, aber **nie gespeichert**:
+  `history.json` enthält nur Ihre eigenen Statistiken.
 
 ## Lizenzen
 

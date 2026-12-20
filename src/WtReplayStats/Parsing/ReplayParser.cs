@@ -128,6 +128,7 @@ public static class ReplayParser
                     Platform = entry.String("platform") ?? "",
                     WaitTimeSec = (entry.Double("wait_time") ?? 0) / 1000.0,
                     SquadId = entry.Long("squad") is > 0 ? (ulong)entry.Long("squad")!.Value : 0,
+                    Mrank = entry.Long("mrank") is long mr and >= 0 ? (int)mr : null,
                 };
 
                 if (entry.Child("crafts") is { } crafts)
@@ -146,9 +147,16 @@ public static class ReplayParser
                 {
                     foreach (var c in craftsInfo.Children)
                     {
-                        var existing = player.Crafts.FirstOrDefault(x => x.Name == c.Name);
-                        if (existing is not null && existing.Type is null)
-                            existing.Type = c.String("type");
+                        // Les blocs s'appellent array0, array1... : le véhicule est dans le champ "name".
+                        var craftName = c.String("name") ?? c.Name;
+                        var existing = player.Crafts.FirstOrDefault(x => x.Name == craftName);
+                        if (existing is null)
+                            continue;
+                        existing.Type ??= c.String("type");
+                        // Le rang du véhicule dans le replay (propre au mode joué et à la version du jeu)
+                        // prime sur la base BR externe, qui peut être en retard après un patch.
+                        if (c.Long("mrank") is long craftRank and >= 0)
+                            existing.Br = PlayerMatchInfo.MrankToBr((int)craftRank);
                     }
                 }
                 players.Add(player);

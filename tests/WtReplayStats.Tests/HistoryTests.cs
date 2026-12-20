@@ -233,6 +233,109 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Mapper_FlagsEntriesComputedFromTheLineupRank()
+    {
+        var withoutRank = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+        Assert.Equal(0, withoutRank.BrMethod);
+
+        var m = Match(42, "success", 1);
+        m.Players[0].Mrank = 10;
+        Assert.Equal(1, HistoryMapper.FromMatch(m)!.BrMethod);
+    }
+
+    [Fact]
+    public void Store_ReanalysedMatch_ReplacesEntryComputedWithTheOldBrMethod()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var old = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            old.MyBr = 5.7;
+            Assert.Equal(1, HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { old }, path));
+
+            var recalculated = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            recalculated.BrMethod = 1;
+            recalculated.MyBr = 4.3;
+
+            // Même match : ce n'est pas un ajout, mais l'entrée est mise à jour.
+            Assert.Equal(0, HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { recalculated }, path));
+            var stored = Assert.Single(HistoryStore.Load(path));
+            Assert.Equal(1, stored.BrMethod);
+            Assert.Equal(4.3, stored.MyBr);
+
+            // Une entrée de méthode inférieure ne remplace jamais une plus récente.
+            Assert.Equal(0, HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { old }, path));
+            Assert.Equal(4.3, Assert.Single(HistoryStore.Load(path)).MyBr);
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    private static string[] DailyBackups(string path) =>
+        Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".daily-*");
+
+    [Fact]
+    public void Store_KeepsOneDailyBackupOfThePreviousState()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var e1 = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var e2 = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+            var e3 = HistoryMapper.FromMatch(Match(42, "success", 3))!;
+
+            HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e1 }, path);
+            Assert.Empty(DailyBackups(path)); // rien à sauvegarder au premier enregistrement
+
+            HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e2 }, path);
+            var backup = Assert.Single(DailyBackups(path));
+            Assert.Equal(1, System.Text.Json.JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(backup))!.Count);
+
+            // Un seul fichier par jour : le deuxième enregistrement du jour ne le remplace pas.
+            HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e3 }, path);
+            Assert.Single(DailyBackups(path));
+            Assert.Equal(1, System.Text.Json.JsonSerializer.Deserialize<List<HistoryEntry>>(File.ReadAllText(backup))!.Count);
+            Assert.Equal(3, HistoryStore.Load(path).Count);
+        }
+        finally
+        {
+            foreach (var b in DailyBackups(path))
+                File.Delete(b);
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void Store_DailyBackups_KeepOnlyTheMostRecent()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var e1 = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var e2 = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+            HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { e1 }, path);
+
+            for (int day = 1; day <= 10; day++)
+                File.WriteAllText($"{path}.daily-202001{day:00}", "[]");
+
+            HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { e2 }, path);
+
+            var kept = DailyBackups(path).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToList();
+            Assert.Equal(HistoryStore.DailyBackupsToKeep, kept.Count);
+            Assert.Contains(kept, n => n!.EndsWith($".daily-{DateTime.Now:yyyyMMdd}"));
+            Assert.DoesNotContain(kept, n => n!.EndsWith(".daily-20200101"));
+        }
+        finally
+        {
+            foreach (var b in DailyBackups(path))
+                File.Delete(b);
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
     public void Store_Save_LeavesNoTemporaryFile()
     {
         var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");

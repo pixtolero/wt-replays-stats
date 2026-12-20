@@ -89,17 +89,18 @@ La CI GitHub Actions compile, teste et publie un `.exe` autonome (artefact
 Les replays client `.wrpl` contiennent, après un en-tête fixe, un bloc mission
 BLK et un bloc de résultats BLK (format binaire « FAT ») avec la section
 `uiScriptsData/playersInfo` : chaque joueur y figure avec son équipe, son pays
-et sa ligne de formation. Le Battle Rating n'est pas stocké dans le replay :
-il provient de la base `brdb.json` (formule `economicRank / 3 + 1` du fichier
-`wpcost` du jeu, avec repli sur les rangs navals `economicRankShip*`),
-recalée sur la version **2.63.0.5** du datamine (véhicules terrestres,
-aériens et **navaux**).
+et sa ligne de formation. Chaque joueur y a aussi un rang économique de formation (`mrank`), celui qu'utilise le matchmaking
+pour le mode joué : le **BR de formation** vaut `mrank / 3 + 1` (arrondi à 0,1). Ce rang est la moyenne
+arrondie des deux meilleurs véhicules de la formation, et non leur maximum ; chaque véhicule porte
+aussi son propre `mrank`. La base `brdb.json` (formule `economicRank / 3 + 1` du fichier `wpcost` du
+jeu, recalée sur la version **2.63.0.5** du datamine) ne sert plus que de repli pour les anciens
+replays sans `mrank`.
 
 ### Lire les différences de BR
 
 Les BR individuels suivent la grille du jeu (décimales `.0`, `.3`, `.7`).
 En revanche, les **différences affichées sont des moyennes** — par exemple la
-moyenne des BR max des ~16 ennemis moins votre BR — elles peuvent donc
+moyenne des BR de formation des ~16 ennemis moins votre BR — elles peuvent donc
 prendre des valeurs intermédiaires (+1.1, −0.6…) qui ne tombent pas sur la
 grille. Couleurs : **vert** = downtiered (ennemis en moyenne plus faibles),
 **rouge** = uptiered, gris = équilibré (±0.05).
@@ -110,6 +111,18 @@ grille. Couleurs : **vert** = downtiered (ennemis en moyenne plus faibles),
 - Le « résultat » (victoire/défaite) correspond au joueur qui a enregistré le replay.
 - Les BR évoluent à chaque patch : utilisez le bouton « Mettre à jour la base
   BR » (onglet À propos) pour recharger la base depuis le datamine.
+
+## Avertissement et confidentialité
+
+- Projet non officiel : il n'est ni affilié à Gaijin Entertainment ni approuvé par elle.
+  *War Thunder* est une marque de Gaijin Entertainment.
+- L'application se contente de **lire** vos fichiers de replay locaux : elle ne modifie pas le jeu et
+  ne s'injecte pas dans son processus. Consultez les conditions d'utilisation de Gaijin
+  Entertainment : l'usage de cet outil reste sous votre responsabilité.
+- Tout est traité en local. Les seules requêtes réseau vont vers GitHub (vérification d'une nouvelle
+  version, mise à jour de la base BR).
+- Les pseudos des autres joueurs sont affichés pendant l'analyse mais **jamais enregistrés** :
+  `history.json` ne contient que vos propres statistiques.
 
 ## Licences
 

@@ -530,8 +530,8 @@ public static class StatsEngine
 
     public static string PrettifyCraftType(string? type) => type?.ToLowerInvariant() switch
     {
-        "tank" or "tanks" => "Chars",
-        "plane" or "aircraft" or "planes" => "Avions",
+        "tank" or "tanks" or "heavy_tank" or "tank_destroyer" or "spaa" => "Chars",
+        "plane" or "aircraft" or "planes" or "fighter" or "bomber" or "assault" => "Avions",
         "helicopter" or "helicopters" => "Hélicos",
         "ship" or "ships" or "boat" or "torpedo_boat" or "gunboat" or "destroyer"
             or "cruiser" or "battleship" or "submarine" => "Navires",

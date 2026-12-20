@@ -87,17 +87,18 @@ GitHub Actions CI builds, tests and publishes a self-contained `.exe`
 Client `.wrpl` replays contain, after a fixed header, a BLK mission block and
 a BLK results block ("FAT" binary format) with the
 `uiScriptsData/playersInfo` section: each player appears there with their
-team, country and lineup. The Battle Rating is not stored in the replay: it
-comes from the `brdb.json` database (`economicRank / 3 + 1` formula from the
-game's `wpcost` file, falling back to the naval ranks `economicRankShip*`),
-aligned with version **2.63.0.5** of the datamine (ground, air and **naval**
-vehicles).
+team, country and lineup. Each player also has a lineup economic rank (`mrank`) there, the one the matchmaker uses for the
+mode being played: the **lineup BR** is `mrank / 3 + 1` (rounded to 0.1). This rank is the rounded
+average of the lineup's two best vehicles, not their maximum, and each vehicle carries its own
+`mrank` too. The `brdb.json` database (`economicRank / 3 + 1` formula from the game's `wpcost` file,
+aligned with version **2.63.0.5** of the datamine) is now only a fallback for older replays
+without `mrank`.
 
 ### Reading the BR differences
 
 Individual BRs follow the game's grid (`.0`, `.3`, `.7` decimals). However,
 the **displayed differences are averages** — for instance the average of the
-max BRs of the ~16 enemies minus your BR — so they can take intermediate
+lineup BRs of the ~16 enemies minus your BR — so they can take intermediate
 values (+1.1, −0.6…) that do not fall on the grid. Colors: **green** =
 downtiered (enemies weaker on average), **red** = uptiered, gray = balanced
 (±0.05).
@@ -108,6 +109,18 @@ downtiered (enemies weaker on average), **red** = uptiered, gray = balanced
 - The "result" (win/loss) is the one of the player who recorded the replay.
 - BRs change with every patch: use the "Update BR database" button (About
   tab) to reload the database from the datamine.
+
+## Disclaimer and privacy
+
+- Unofficial project: it is neither affiliated with nor endorsed by Gaijin Entertainment.
+  *War Thunder* is a trademark of Gaijin Entertainment.
+- The application only **reads** your local replay files: it does not modify the game and does not
+  inject into its process. Check Gaijin Entertainment's terms of use: using this tool remains your
+  own responsibility.
+- Everything is processed locally. The only network requests go to GitHub (new version check, BR
+  database update).
+- Other players' nicknames are shown during the analysis but **never saved**: `history.json` only
+  contains your own statistics.
 
 ## License
 
