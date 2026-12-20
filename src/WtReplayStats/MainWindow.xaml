@@ -145,6 +145,26 @@
                                 <ctrl:TimeSeriesChart x:Name="KillDeathChart" Height="180" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
+                        <Grid x:Name="ActivityPanel" Margin="4" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CardBorder}" Grid.Column="0">
+                                <StackPanel>
+                                    <TextBlock x:Name="BrOverTimeTitle" Style="{StaticResource CardTitle}"/>
+                                    <ctrl:TimeSeriesChart x:Name="BrOverTimeChart" Height="160" Margin="0,8,0,0"
+                                                          MinY="1" ValueFormat="0.0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource CardBorder}" Grid.Column="1">
+                                <StackPanel>
+                                    <TextBlock x:Name="DailyTitle" Style="{StaticResource CardTitle}"/>
+                                    <ctrl:TimeSeriesChart x:Name="DailyChart" Height="160" Margin="0,8,0,0"
+                                                          ValueFormat="0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                         <Grid x:Name="RollingPanel" Margin="4" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

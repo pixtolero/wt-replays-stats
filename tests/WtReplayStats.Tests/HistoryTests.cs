@@ -483,4 +483,42 @@ public class HistoryTests
         Assert.Equal(expMin, min, 6);
         Assert.Equal(expMax, max, 6);
     }
+    [Fact]
+    public void DailyCounts_FillsEmptyDaysAndKeepsOnlyTheLastDays()
+    {
+        var days = new[]
+        {
+            new DateTime(2025, 6, 1, 9, 0, 0), new DateTime(2025, 6, 1, 21, 0, 0),
+            new DateTime(2025, 6, 4, 12, 0, 0),
+        };
+
+        var all = HistoryStats.DailyCounts(days, 60, out var first);
+        Assert.Equal(new DateTime(2025, 6, 1), first);
+        Assert.Equal(new double[] { 2, 0, 0, 1 }, all);
+
+        var last2 = HistoryStats.DailyCounts(days, 2, out var first2);
+        Assert.Equal(new DateTime(2025, 6, 3), first2);
+        Assert.Equal(new double[] { 0, 1 }, last2);
+
+        Assert.Empty(HistoryStats.DailyCounts(Array.Empty<DateTime>(), 60, out var none));
+        Assert.Null(none);
+    }
+
+    [Fact]
+    public void HistoryStats_BuildsBrAndActivitySeries()
+    {
+        var entries = new List<HistoryEntry>
+        {
+            new() { FileName = "b.wrpl", StartTimeUtcTicks = new DateTime(2025, 6, 2, 12, 0, 0, DateTimeKind.Utc).Ticks, MyBr = 6.3, EnemyBrAvg = 6.7 },
+            new() { FileName = "a.wrpl", StartTimeUtcTicks = new DateTime(2025, 6, 1, 12, 0, 0, DateTimeKind.Utc).Ticks, MyBr = 5.7, EnemyBrAvg = 5.3 },
+            new() { FileName = "c.wrpl", StartTimeUtcTicks = new DateTime(2025, 6, 3, 12, 0, 0, DateTimeKind.Utc).Ticks, MyBr = 6.3 },
+        };
+
+        var s = HistoryStats.Compute(entries);
+
+        Assert.Equal(new[] { 5.7, 6.3 }, s.MyBrSeries);
+        Assert.Equal(new[] { 5.3, 6.7 }, s.EnemyBrSeries);
+        Assert.Equal(3, s.DailyMatches.Sum(), 6);
+        Assert.NotNull(s.DailyFirstDay);
+    }
 }

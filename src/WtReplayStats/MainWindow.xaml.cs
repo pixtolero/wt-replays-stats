@@ -136,6 +136,8 @@ public partial class MainWindow : Window
         ModesTitle.Text = L.T("list_modes");
         WinRateByDiffTitle.Text = L.T("list_winrate_by_diff");
         KillDeathTitle.Text = L.T("list_killdeath");
+        BrOverTimeTitle.Text = L.T("chart_br_time");
+        DailyTitle.Text = L.T("chart_daily_fmt", HistoryStats.DailyMaxDays);
         RollingWrTitle.Text = L.T("chart_roll_wr_fmt", HistoryStats.RollingWindow);
         RollingKdTitle.Text = L.T("chart_roll_kd_fmt", HistoryStats.RollingWindow);
         RollingBrDiffTitle.Text = L.T("chart_roll_brdiff_fmt", HistoryStats.RollingWindow);
@@ -723,6 +725,7 @@ public partial class MainWindow : Window
         ShowMatches(filteredMatches);
         ShowSummary(StatsEngine.Compute(filteredMatches));
         RollingPanel.Visibility = Visibility.Collapsed;
+        ActivityPanel.Visibility = Visibility.Collapsed;
         if (filteredMatches.Count < _matches.Count)
             TeamSummary.Text = "";
     }
@@ -792,6 +795,21 @@ public partial class MainWindow : Window
         KillDeathChart.RightLabel = s.LastMatch is DateTime tl ? tl.ToString("dd/MM/yy") : "";
 
         RollingPanel.Visibility = Visibility.Visible;
+        ActivityPanel.Visibility = Visibility.Visible;
+        BrOverTimeChart.Series = new List<Controls.TimeSeries>
+        {
+            new() { Label = L.T("series_my_br"), Color = Color.FromRgb(0x1A, 0x73, 0xE8), Values = s.MyBrSeries },
+            new() { Label = L.T("series_enemy_br"), Color = Color.FromRgb(0xD9, 0x30, 0x25), Values = s.EnemyBrSeries },
+        };
+        BrOverTimeChart.LeftLabel = s.FirstMatch is DateTime bf ? bf.ToString("dd/MM/yy") : "";
+        BrOverTimeChart.RightLabel = s.LastMatch is DateTime bl ? bl.ToString("dd/MM/yy") : "";
+        DailyChart.Series = new List<Controls.TimeSeries>
+        {
+            new() { Label = L.T("series_daily"), Color = Color.FromRgb(0x7B, 0x3F, 0xB5), Values = s.DailyMatches },
+        };
+        DailyChart.LeftLabel = s.DailyFirstDay is DateTime df ? df.ToString("dd/MM/yy") : "";
+        DailyChart.RightLabel = s.DailyFirstDay is DateTime df2
+            ? df2.AddDays(s.DailyMatches.Count - 1).ToString("dd/MM/yy") : "";
         ShowRolling(RollingWrChart, L.T("series_roll_wr"), s.RollingWinRate, Color.FromRgb(0x1E, 0x8E, 0x3E));
         ShowRolling(RollingKdChart, L.T("series_roll_kd"), s.RollingKd, Color.FromRgb(0x1A, 0x73, 0xE8));
         ShowRolling(RollingBrDiffChart, L.T("series_roll_brdiff"), s.RollingBrDiff, Color.FromRgb(0xE3, 0x74, 0x00));

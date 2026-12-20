@@ -20,6 +20,7 @@ Les versions suivent les tags du dépôt. Les changements de la section « Non p
 
 ### Graphiques
 - Vue « Historique » : trois courbes d'évolution glissantes sur les 20 derniers matchs (taux de victoire, K/D, écart de BR moyen), tracées à partir de 5 matchs. La valeur la plus récente est affichée en bas à droite de chaque courbe.
+- Deux courbes supplémentaires : mon BR et le BR moyen ennemi match par match, et le nombre de matchs par jour (60 derniers jours, jours vides inclus).
 - Le graphique de courbes gère maintenant des bornes d'axe fixes, des valeurs négatives (avec une ligne de zéro) et un format de graduation personnalisé.
 
 ### Documentation
