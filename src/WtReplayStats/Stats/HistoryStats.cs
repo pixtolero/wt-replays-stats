@@ -54,12 +54,50 @@ public sealed class HistoryAggregate
     public List<GroupStats> Classes { get; set; } = new();
 
     public List<TimeSeries>? KillDeathSeries { get; set; }
+
+    /// <summary>Taux de victoire glissant en % (matchs avec résultat, du plus ancien au plus récent).</summary>
+    public List<double> RollingWinRate { get; set; } = new();
+    /// <summary>K/D glissant (kills / morts sur la fenêtre).</summary>
+    public List<double> RollingKd { get; set; } = new();
+    /// <summary>Écart de BR moyen glissant (ennemis moyens − mon BR).</summary>
+    public List<double> RollingBrDiff { get; set; } = new();
     public DateTime? FirstMatch { get; set; }
     public DateTime? LastMatch { get; set; }
 }
 
 public static class HistoryStats
 {
+    /// <summary>Taille de la fenêtre des courbes glissantes, en matchs.</summary>
+    public const int RollingWindow = 20;
+
+    /// <summary>Nombre minimal de matchs dans la fenêtre avant de tracer un point.</summary>
+    public const int RollingMinMatches = 5;
+
+    /// <summary>
+    /// Ratio glissant : pour chaque position, somme(num) / somme(den) sur les <paramref name="window"/> derniers
+    /// éléments. Les positions avec moins de <paramref name="minCount"/> éléments, ou dont le dénominateur est nul,
+    /// ne produisent aucun point.
+    /// </summary>
+    public static List<double> RollingRatio(IReadOnlyList<double> num, IReadOnlyList<double> den, int window, int minCount)
+    {
+        var result = new List<double>();
+        double sn = 0, sd = 0;
+        for (int i = 0; i < num.Count; i++)
+        {
+            sn += num[i];
+            sd += den[i];
+            if (i >= window)
+            {
+                sn -= num[i - window];
+                sd -= den[i - window];
+            }
+            int count = Math.Min(i + 1, window);
+            if (count >= minCount && sd > 1e-9)
+                result.Add(sn / sd);
+        }
+        return result;
+    }
+
     public static HistoryAggregate Compute(IEnumerable<HistoryEntry> entries)
     {
         var list = entries.ToList();
@@ -211,6 +249,18 @@ public static class HistoryStats
         }
         s.Nations = nations.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
         s.Classes = classes.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
+
+        s.RollingWinRate = RollingRatio(
+            withResult.Select(e => e.StatusRaw == "success" ? 100.0 : 0.0).ToList(),
+            withResult.Select(_ => 1.0).ToList(), RollingWindow, RollingMinMatches);
+        var byTime = list.OrderBy(e => e.StartTimeUtcTicks).ToList();
+        s.RollingKd = RollingRatio(
+            byTime.Select(e => (double)e.Kills).ToList(),
+            byTime.Select(e => (double)e.Deaths).ToList(), RollingWindow, RollingMinMatches);
+        var withDiff = byTime.Where(e => e.BrDiffAvg.HasValue).ToList();
+        s.RollingBrDiff = RollingRatio(
+            withDiff.Select(e => e.BrDiffAvg!.Value).ToList(),
+            withDiff.Select(_ => 1.0).ToList(), RollingWindow, RollingMinMatches);
 
         var timeline = list.Where(e => e.StartTimeUtcTicks != 0).OrderBy(e => e.StartTimeUtcTicks).ToList();
         if (timeline.Count > 0)

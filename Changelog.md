@@ -18,6 +18,10 @@ Les versions suivent les tags du dépôt. Les changements de la section « Non p
 - Nouveau champ `BrMethod` : un match déjà enregistré avec l'ancien calcul est remplacé lors d'une nouvelle analyse du replay, sans être compté comme « ajouté ». Les anciennes valeurs restent tant que le replay n'est pas ré-analysé.
 - Sauvegarde quotidienne de `history.json` (`history.json.daily-AAAAMMJJ`), une par jour, 7 conservées.
 
+### Graphiques
+- Vue « Historique » : trois courbes d'évolution glissantes sur les 20 derniers matchs (taux de victoire, K/D, écart de BR moyen), tracées à partir de 5 matchs. La valeur la plus récente est affichée en bas à droite de chaque courbe.
+- Le graphique de courbes gère maintenant des bornes d'axe fixes, des valeurs négatives (avec une ligne de zéro) et un format de graduation personnalisé.
+
 ### Documentation
 - Les 6 README (fr, en, de, es, it, ru) expliquent le calcul par `mrank` et le terme « BR de composition » remplace « BR max des ennemis ».
 - Nouvelle section « Avertissement et confidentialité » : projet non officiel, non affilié à Gaijin Entertainment, lecture de fichiers locaux uniquement, pseudos des autres joueurs affichés mais jamais enregistrés.
