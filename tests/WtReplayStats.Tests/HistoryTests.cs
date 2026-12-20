@@ -170,6 +170,69 @@ public class HistoryTests
     }
 
     [Fact]
+    public void Store_RenamedOrCopiedReplay_IsTheSameMatch()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            var original = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var renamed = HistoryMapper.FromMatch(
+                Match(42, "success", 1) with { FileName = "copie.wrpl", FileSizeBytes = 2048 })!;
+
+            Assert.Equal(1, HistoryStore.MergeAndSave(new List<HistoryEntry>(), new[] { original }, path));
+            Assert.Equal(0, HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { renamed }, path));
+            Assert.Single(HistoryStore.Load(path));
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
+    public void Store_SameFileNameOnDifferentDays_AreDifferentMatches()
+    {
+        var a = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+        var b = HistoryMapper.FromMatch(Match(42, "success", 2) with { FileName = "m1.wrpl" })!;
+
+        Assert.NotEqual(HistoryStore.KeyOf(a), HistoryStore.KeyOf(b));
+    }
+
+    [Fact]
+    public void Store_WithoutUsableStartTime_FallsBackToNameAndSize()
+    {
+        var epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var a = HistoryMapper.FromMatch(Match(42, "success", 1) with { StartTimeUtc = epoch })!;
+        var b = HistoryMapper.FromMatch(Match(42, "success", 2) with { StartTimeUtc = epoch })!;
+        var aCopy = HistoryMapper.FromMatch(Match(42, "success", 1) with { StartTimeUtc = epoch })!;
+
+        Assert.NotEqual(HistoryStore.KeyOf(a), HistoryStore.KeyOf(b));   // noms différents
+        Assert.Equal(HistoryStore.KeyOf(a), HistoryStore.KeyOf(aCopy));  // même nom et même taille
+    }
+
+    [Fact]
+    public void Store_ExistingDuplicatesOnDisk_AreCollapsedOnNextSave()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            // Historique d'une version précédente : même bataille enregistrée sous deux noms.
+            var a = HistoryMapper.FromMatch(Match(42, "success", 1))!;
+            var b = HistoryMapper.FromMatch(Match(42, "success", 1) with { FileName = "copie.wrpl" })!;
+            File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(new[] { a, b }));
+
+            var c = HistoryMapper.FromMatch(Match(42, "fail", 2))!;
+            HistoryStore.MergeAndSave(HistoryStore.Load(path), new[] { c }, path);
+
+            Assert.Equal(2, HistoryStore.Load(path).Count);
+        }
+        finally
+        {
+            HistoryStore.Clear(path);
+        }
+    }
+
+    [Fact]
     public void Store_Save_LeavesNoTemporaryFile()
     {
         var path = Path.Combine(Path.GetTempPath(), $"wt-history-{Guid.NewGuid():N}.json");

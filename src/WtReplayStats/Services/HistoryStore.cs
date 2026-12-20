@@ -100,8 +100,19 @@ public static class HistoryStore
             File.Delete(path);
     }
 
+    // Avant 2011 (donc avant le jeu) : l'heure de début est absente ou fausse (0 dans l'en-tête = 1970).
+    private static readonly long MinPlausibleStartTicks =
+        new DateTime(2011, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
+
+    /// <summary>
+    /// Clé de déduplication d'un match. L'historique ne contient que les matchs du joueur local :
+    /// deux replays de la même seconde de départ sont donc la même bataille, même si le fichier a été
+    /// renommé ou recopié. Sans heure de début exploitable, on retombe sur nom + taille.
+    /// </summary>
     public static string KeyOf(HistoryEntry e) =>
-        $"{e.FileName}|{e.FileSizeBytes}|{e.StartTimeUtcTicks}";
+        e.StartTimeUtcTicks >= MinPlausibleStartTicks
+            ? $"t|{e.StartTimeUtcTicks}"
+            : $"f|{e.FileName}|{e.FileSizeBytes}|{e.StartTimeUtcTicks}";
 
     /// <summary>Lit le fichier ; null s'il n'existe pas. Lève JsonException / IOException en cas de problème.</summary>
     private static List<HistoryEntry>? ReadStrict(string path)
