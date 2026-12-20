@@ -51,7 +51,9 @@ public sealed class ReplayHeader
             Visibility = CString(data, 652, 32),
             RezOffset = BitConverter.ToUInt32(data, 684),
             DifficultyRaw = data[688],
-            SessionType = BitConverter.ToUInt32(data, 724),
+            // 0x2D8 : type de session (0x20 = bataille aléatoire). L'offset 724 (0x2D4) vaut 0
+            // dans tous les replays, et 732 (0x2DC) démarre l'identifiant de session sur 8 octets.
+            SessionType = BitConverter.ToUInt32(data, 728),
             SessionId = BitConverter.ToUInt64(data, 732),
             SettingsSize = BitConverter.ToUInt32(data, 748),
             LocName = CString(data, 780, 128),

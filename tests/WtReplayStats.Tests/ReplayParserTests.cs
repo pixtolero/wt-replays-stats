@@ -37,6 +37,19 @@ public class ReplayParserTests
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1746008224).UtcDateTime, m.StartTimeUtc);
     }
 
+    [Theory]
+    [InlineData("client_1.wrpl")]
+    [InlineData("client_2.wrpl")]
+    public void Header_SessionType_IsReadAt0x2D8(string file)
+    {
+        var data = File.ReadAllBytes(Fixture(file));
+
+        // Valeur brute à 0x2D8 : 0x20 = bataille aléatoire. À 0x2D4, le champ vaut 0.
+        Assert.Equal(0x20u, BitConverter.ToUInt32(data, 0x2D8));
+        Assert.Equal(0u, BitConverter.ToUInt32(data, 0x2D4));
+        Assert.Equal(0x20u, ReplayHeader.Parse(data).SessionType);
+    }
+
     [Fact]
     public void ParsesHeader_Client2()
     {
