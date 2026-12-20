@@ -458,6 +458,11 @@ public class StatsEngineTests
         Assert.Equal("Allemagne", StatsEngine.PrettifyCountry("germ"));
         Assert.Equal("URSS", StatsEngine.PrettifyCountry("USSR"));
         Assert.Equal("?", StatsEngine.PrettifyCountry(""));
+        // Types réellement présents dans les replays (crafts_info.type)
+        foreach (var t in new[] { "tank", "heavy_tank", "tank_destroyer", "SPAA" })
+            Assert.Equal("Chars", StatsEngine.PrettifyCraftType(t));
+        foreach (var t in new[] { "fighter", "bomber", "assault" })
+            Assert.Equal("Avions", StatsEngine.PrettifyCraftType(t));
         Assert.Equal("Chars", StatsEngine.PrettifyCraftType("TANK"));
         Assert.Equal("Avions", StatsEngine.PrettifyCraftType("plane"));
         Assert.Equal("Hélicos", StatsEngine.PrettifyCraftType("Helicopter"));

@@ -84,9 +84,17 @@ public static class HistoryStore
         int added = 0;
         foreach (var e in incoming)
         {
-            if (byKey.TryAdd(KeyOf(e), e))
+            var key = KeyOf(e);
+            if (byKey.TryAdd(key, e))
                 added++;
+            else if (e.BrMethod > byKey[key].BrMethod)
+                byKey[key] = e; // même match, recalculé avec une méthode de BR plus récente
         }
+
+        // Le jeu ne garde qu'une centaine de replays : l'historique ne peut pas être reconstruit.
+        // Une copie par jour de l'état précédent (fichier valide uniquement) protège contre une erreur.
+        if (onDisk is { Count: > 0 })
+            BackupDaily(path);
 
         var all = byKey.Values.OrderByDescending(e => e.StartTimeUtcTicks).ToList();
         WriteAtomic(path, JsonSerializer.Serialize(all, Options));
@@ -138,6 +146,35 @@ public static class HistoryStore
             File.Replace(tmp, path, null);
         else
             File.Move(tmp, path);
+    }
+
+    /// <summary>Nombre de sauvegardes quotidiennes conservées.</summary>
+    public const int DailyBackupsToKeep = 7;
+
+    /// <summary>
+    /// Copie le fichier actuel en <c>history.json.daily-AAAAMMJJ</c> (date locale), au plus une fois par jour,
+    /// puis ne garde que les <see cref="DailyBackupsToKeep"/> plus récentes.
+    /// </summary>
+    private static void BackupDaily(string path)
+    {
+        try
+        {
+            var backup = $"{path}.daily-{DateTime.Now:yyyyMMdd}";
+            if (File.Exists(backup) || !File.Exists(path))
+                return;
+            File.Copy(path, backup);
+
+            var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+            var old = Directory.GetFiles(dir, Path.GetFileName(path) + ".daily-*")
+                .OrderByDescending(f => f, StringComparer.Ordinal)
+                .Skip(DailyBackupsToKeep);
+            foreach (var f in old)
+                File.Delete(f);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // La sauvegarde est un plus : on n'échoue pas pour ça.
+        }
     }
 
     private static void PreserveUnreadable(string path)

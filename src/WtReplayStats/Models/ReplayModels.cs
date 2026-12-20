@@ -26,8 +26,27 @@ public sealed class PlayerMatchInfo
     public int Score { get; set; }
     public List<CraftInfo> Crafts { get; } = new();
 
-    /// <summary>BR le plus élevé de la ligne de formation (mode du match).</summary>
-    public double? MaxBr => Crafts.Count == 0 ? null : Crafts.Max(c => c.Br);
+    /// <summary>
+    /// Rang économique (<c>mrank</c>) de la formation, tel qu'enregistré dans le replay.
+    /// C'est la valeur utilisée par le matchmaking pour le mode joué ; elle vaut l'arrondi (moitié vers le haut)
+    /// de la moyenne des deux meilleurs véhicules, et non le maximum.
+    /// </summary>
+    public int? Mrank { get; set; }
+
+    /// <summary>BR de la formation déduit de <see cref="Mrank"/> (<c>mrank / 3 + 1</c>, arrondi à 0,1).</summary>
+    public double? LineupBr => Mrank is int r ? MrankToBr(r) : null;
+
+    /// <summary>BR le plus élevé parmi les véhicules (anciens replays sans <c>mrank</c> : valeur de repli).</summary>
+    public double? CraftsMaxBr => Crafts.Count == 0 ? null : Crafts.Max(c => c.Br);
+
+    /// <summary>
+    /// BR de la formation utilisé pour les comparaisons : celui du matchmaking (<see cref="LineupBr"/>)
+    /// quand le replay le fournit, sinon le BR maximal des véhicules (<see cref="CraftsMaxBr"/>).
+    /// </summary>
+    public double? MaxBr => LineupBr ?? CraftsMaxBr;
+
+    /// <summary>Convertit un rang économique en Battle Rating (0 → 1.0, 10 → 4.3, 12 → 5.0).</summary>
+    public static double MrankToBr(int mrank) => Math.Round(mrank / 3.0 + 1.0, 1);
 
     /// <summary>BR moyen de la ligne de formation.</summary>
     public double? AvgBr

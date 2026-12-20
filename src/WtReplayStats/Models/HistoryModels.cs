@@ -24,6 +24,13 @@ public sealed class HistoryEntry
     public string StatusRaw { get; set; } = "";
     public string Nation { get; set; } = "";
 
+    /// <summary>
+    /// Méthode de calcul des BR de cette entrée : 0 = BR maximal des véhicules (base externe, anciennes versions),
+    /// 1 = rang de formation (<c>mrank</c>) du replay. Une entrée de méthode inférieure est remplacée quand le même
+    /// match est ré-analysé avec une méthode plus récente.
+    /// </summary>
+    public int BrMethod { get; set; }
+
     public double? MyBr { get; set; }
     public double? EnemyBrAvg { get; set; }
     public double? BrDiffAvg { get; set; }

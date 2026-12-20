@@ -32,6 +32,7 @@ public static class HistoryMapper
             SessionKind = m.SessionKind,
             StatusRaw = m.StatusRaw,
             Nation = me.Country,
+            BrMethod = me.Mrank.HasValue ? 1 : 0,
             MyBr = m.MyLineupBr,
             EnemyBrAvg = m.EnemyTeamBr?.AvgMaxBr,
             BrDiffAvg = m.BrDiffAvg,
