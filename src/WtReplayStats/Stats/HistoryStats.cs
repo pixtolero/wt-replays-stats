@@ -54,12 +54,82 @@ public sealed class HistoryAggregate
     public List<GroupStats> Classes { get; set; } = new();
 
     public List<TimeSeries>? KillDeathSeries { get; set; }
+
+    /// <summary>Taux de victoire glissant en % (matchs avec résultat, du plus ancien au plus récent).</summary>
+    public List<double> RollingWinRate { get; set; } = new();
+    /// <summary>K/D glissant (kills / morts sur la fenêtre).</summary>
+    public List<double> RollingKd { get; set; } = new();
+    /// <summary>Écart de BR moyen glissant (ennemis moyens − mon BR).</summary>
+    public List<double> RollingBrDiff { get; set; } = new();
+    /// <summary>Mon BR (ligne de formation) par match, du plus ancien au plus récent.</summary>
+    public List<double> MyBrSeries { get; set; } = new();
+    /// <summary>BR moyen des équipes ennemies pour les mêmes matchs que <see cref="MyBrSeries"/>.</summary>
+    public List<double> EnemyBrSeries { get; set; } = new();
+    /// <summary>Nombre de matchs par jour calendaire local, un jour sans match valant 0.</summary>
+    public List<double> DailyMatches { get; set; } = new();
+    /// <summary>Premier jour (local) de <see cref="DailyMatches"/>.</summary>
+    public DateTime? DailyFirstDay { get; set; }
     public DateTime? FirstMatch { get; set; }
     public DateTime? LastMatch { get; set; }
 }
 
 public static class HistoryStats
 {
+    /// <summary>Taille de la fenêtre des courbes glissantes, en matchs.</summary>
+    public const int RollingWindow = 20;
+
+    /// <summary>Nombre maximal de jours affichés dans le graphique d'activité.</summary>
+    public const int DailyMaxDays = 60;
+
+    /// <summary>
+    /// Nombre de matchs par jour calendaire, du premier au dernier jour (jours vides inclus). Seuls les
+    /// <paramref name="maxDays"/> derniers jours sont conservés ; <paramref name="firstDay"/> est le premier jour retourné.
+    /// </summary>
+    public static List<double> DailyCounts(IEnumerable<DateTime> days, int maxDays, out DateTime? firstDay)
+    {
+        var counts = days.GroupBy(d => d.Date).ToDictionary(g => g.Key, g => g.Count());
+        firstDay = null;
+        if (counts.Count == 0)
+            return new List<double>();
+        var last = counts.Keys.Max();
+        var first = counts.Keys.Min();
+        if ((last - first).TotalDays + 1 > maxDays)
+            first = last.AddDays(-(maxDays - 1));
+        firstDay = first;
+        var result = new List<double>();
+        for (var d = first; d <= last; d = d.AddDays(1))
+            result.Add(counts.TryGetValue(d, out var c) ? c : 0);
+        return result;
+    }
+
+    /// <summary>Nombre minimal de matchs dans la fenêtre avant de tracer un point.</summary>
+    public const int RollingMinMatches = 5;
+
+    /// <summary>
+    /// Ratio glissant : pour chaque position, somme(num) / somme(den) sur les <paramref name="window"/> derniers
+    /// éléments. Les positions avec moins de <paramref name="minCount"/> éléments, ou dont le dénominateur est nul,
+    /// ne produisent aucun point.
+    /// </summary>
+    public static List<double> RollingRatio(IReadOnlyList<double> num, IReadOnlyList<double> den, int window, int minCount)
+    {
+        var result = new List<double>();
+        double sn = 0, sd = 0;
+        for (int i = 0; i < num.Count; i++)
+        {
+            sn += num[i];
+            sd += den[i];
+            if (i >= window)
+            {
+                sn -= num[i - window];
+                sd -= den[i - window];
+            }
+            int count = Math.Min(i + 1, window);
+            if (count >= minCount && sd > 1e-9)
+                result.Add(sn / sd);
+        }
+        return result;
+    }
+
     public static HistoryAggregate Compute(IEnumerable<HistoryEntry> entries)
     {
         var list = entries.ToList();
@@ -211,6 +281,26 @@ public static class HistoryStats
         }
         s.Nations = nations.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
         s.Classes = classes.Values.OrderByDescending(g => g.Matches).ThenBy(g => g.Name).ToList();
+
+        s.RollingWinRate = RollingRatio(
+            withResult.Select(e => e.StatusRaw == "success" ? 100.0 : 0.0).ToList(),
+            withResult.Select(_ => 1.0).ToList(), RollingWindow, RollingMinMatches);
+        var byTime = list.OrderBy(e => e.StartTimeUtcTicks).ToList();
+        s.RollingKd = RollingRatio(
+            byTime.Select(e => (double)e.Kills).ToList(),
+            byTime.Select(e => (double)e.Deaths).ToList(), RollingWindow, RollingMinMatches);
+        var withDiff = byTime.Where(e => e.BrDiffAvg.HasValue).ToList();
+        s.RollingBrDiff = RollingRatio(
+            withDiff.Select(e => e.BrDiffAvg!.Value).ToList(),
+            withDiff.Select(_ => 1.0).ToList(), RollingWindow, RollingMinMatches);
+
+        var withBoth = byTime.Where(e => e.MyBr.HasValue && e.EnemyBrAvg.HasValue).ToList();
+        s.MyBrSeries = withBoth.Select(e => e.MyBr!.Value).ToList();
+        s.EnemyBrSeries = withBoth.Select(e => e.EnemyBrAvg!.Value).ToList();
+        s.DailyMatches = DailyCounts(
+            byTime.Where(e => e.StartTimeUtcTicks != 0).Select(e => e.StartTimeUtc.ToLocalTime()),
+            DailyMaxDays, out var dailyFirst);
+        s.DailyFirstDay = dailyFirst;
 
         var timeline = list.Where(e => e.StartTimeUtcTicks != 0).OrderBy(e => e.StartTimeUtcTicks).ToList();
         if (timeline.Count > 0)
