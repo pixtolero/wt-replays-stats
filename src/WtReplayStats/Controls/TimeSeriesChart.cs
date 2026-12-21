@@ -45,6 +45,49 @@ public class TimeSeriesChart : FrameworkElement
         set => SetValue(RightLabelProperty, value);
     }
 
+    public static readonly DependencyProperty MinYProperty =
+        DependencyProperty.Register(nameof(MinY), typeof(double?), typeof(TimeSeriesChart),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Borne basse fixe de l'axe Y. Par défaut : 0, ou la plus petite valeur si elle est négative.</summary>
+    public double? MinY
+    {
+        get => (double?)GetValue(MinYProperty);
+        set => SetValue(MinYProperty, value);
+    }
+
+    public static readonly DependencyProperty MaxYProperty =
+        DependencyProperty.Register(nameof(MaxY), typeof(double?), typeof(TimeSeriesChart),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Borne haute fixe de l'axe Y. Par défaut : la plus grande valeur (au moins 1).</summary>
+    public double? MaxY
+    {
+        get => (double?)GetValue(MaxYProperty);
+        set => SetValue(MaxYProperty, value);
+    }
+
+    public static readonly DependencyProperty ValueFormatProperty =
+        DependencyProperty.Register(nameof(ValueFormat), typeof(string), typeof(TimeSeriesChart),
+            new FrameworkPropertyMetadata("0", FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Format numérique des graduations de l'axe Y.</summary>
+    public string ValueFormat
+    {
+        get => (string)GetValue(ValueFormatProperty);
+        set => SetValue(ValueFormatProperty, value);
+    }
+
+    /// <summary>Bornes de l'axe Y pour des valeurs données (publique pour les tests).</summary>
+    public static (double Min, double Max) ComputeRange(double dataMin, double dataMax, double? fixedMin, double? fixedMax)
+    {
+        double min = fixedMin ?? Math.Min(0, dataMin);
+        double max = fixedMax ?? Math.Max(dataMax, dataMin < 0 ? 0 : 1);
+        if (max - min < 1e-9)
+            max = min + 1;
+        return (min, max);
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
@@ -68,7 +111,9 @@ public class TimeSeriesChart : FrameworkElement
         double plotW = Math.Max(1, w - padLeft - padRight);
         double plotH = Math.Max(1, h - padTop - padBottom);
 
-        double maxY = Math.Max(1, series.Max(s => s.Values.Max()));
+        var (minY, maxY) = ComputeRange(series.Min(s => s.Values.Min()), series.Max(s => s.Values.Max()), MinY, MaxY);
+        double span = maxY - minY;
+        double YOf(double v) => padTop + plotH - plotH * (v - minY) / span;
 
         var axisBrush = new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC));
         axisBrush.Freeze();
@@ -79,10 +124,19 @@ public class TimeSeriesChart : FrameworkElement
         FormattedText Text(string s, double size, Brush brush) =>
             new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, size, brush, dpi);
 
-        var yMaxText = Text(maxY.ToString("0"), 9, Brushes.Gray);
+        var yMaxText = Text(maxY.ToString(ValueFormat, CultureInfo.CurrentCulture), 9, Brushes.Gray);
         dc.DrawText(yMaxText, new Point(padLeft - yMaxText.Width - 3, padTop - 2));
-        var zeroText = Text("0", 9, Brushes.Gray);
-        dc.DrawText(zeroText, new Point(padLeft - zeroText.Width - 3, h - padBottom - zeroText.Height + 2));
+        var yMinText = Text(minY.ToString(ValueFormat, CultureInfo.CurrentCulture), 9, Brushes.Gray);
+        dc.DrawText(yMinText, new Point(padLeft - yMinText.Width - 3, h - padBottom - yMinText.Height + 2));
+
+        if (minY < 0 && maxY > 0)
+        {
+            double yz = YOf(0);
+            var zeroPen = new Pen(axisBrush, 1) { DashStyle = DashStyles.Dash };
+            dc.DrawLine(zeroPen, new Point(padLeft, yz), new Point(w - padRight, yz));
+            var zeroText = Text(0.0.ToString(ValueFormat, CultureInfo.CurrentCulture), 9, Brushes.Gray);
+            dc.DrawText(zeroText, new Point(padLeft - zeroText.Width - 3, yz - zeroText.Height / 2));
+        }
 
         foreach (var s in series)
         {
@@ -93,12 +147,12 @@ public class TimeSeriesChart : FrameworkElement
             using (var ctx = geo.Open())
             {
                 double x0 = padLeft;
-                double y0 = padTop + plotH - plotH * s.Values[0] / maxY;
+                double y0 = YOf(s.Values[0]);
                 ctx.BeginFigure(new Point(x0, y0), false, false);
                 for (int i = 1; i < s.Values.Count; i++)
                 {
                     double x = s.Values.Count == 1 ? padLeft : padLeft + plotW * i / (s.Values.Count - 1);
-                    double y = padTop + plotH - plotH * s.Values[i] / maxY;
+                    double y = YOf(s.Values[i]);
                     ctx.LineTo(new Point(x, y), true, false);
                 }
             }

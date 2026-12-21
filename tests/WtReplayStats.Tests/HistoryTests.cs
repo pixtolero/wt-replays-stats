@@ -416,4 +416,109 @@ public class HistoryTests
         Assert.Null(stats.Classes.Single().Kd);
         Assert.Null(stats.WinRateByDiff.Single(b => b.Matches == 1).Kd);
     }
+    [Fact]
+    public void RollingRatio_UsesASlidingWindowAndSkipsShortWindows()
+    {
+        var num = new double[] { 1, 0, 1, 1, 0, 1 };
+        var den = new double[] { 1, 1, 1, 1, 1, 1 };
+
+        var r = HistoryStats.RollingRatio(num, den, window: 4, minCount: 3);
+
+        // positions 2..5 : fenêtres [1,0,1] [1,0,1,1] [0,1,1,0] [1,1,0,1]
+        Assert.Equal(4, r.Count);
+        Assert.Equal(2.0 / 3, r[0], 6);
+        Assert.Equal(3.0 / 4, r[1], 6);
+        Assert.Equal(2.0 / 4, r[2], 6);
+        Assert.Equal(3.0 / 4, r[3], 6);
+    }
+
+    [Fact]
+    public void RollingRatio_SkipsWindowsWithoutDenominator()
+    {
+        var r = HistoryStats.RollingRatio(new double[] { 3, 2, 1 }, new double[] { 0, 0, 1 }, 5, 1);
+
+        Assert.Single(r);
+        Assert.Equal(6.0, r[0], 6);
+        Assert.Empty(HistoryStats.RollingRatio(new double[] { 1 }, new double[] { 1 }, 5, 2));
+    }
+
+    [Fact]
+    public void HistoryStats_BuildsRollingSeriesInChronologicalOrder()
+    {
+        var entries = new List<HistoryEntry>();
+        for (int i = 0; i < 12; i++)
+        {
+            entries.Add(new HistoryEntry
+            {
+                FileName = $"r{i}.wrpl",
+                StartTimeUtcTicks = new DateTime(2025, 6, 1 + i, 18, 0, 0, DateTimeKind.Utc).Ticks,
+                StatusRaw = i % 2 == 0 ? "success" : "fail",
+                Kills = 4,
+                Deaths = 2,
+                BrDiffAvg = 0.3,
+            });
+        }
+        entries.Reverse();
+
+        var s = HistoryStats.Compute(entries);
+
+        Assert.Equal(12 - HistoryStats.RollingMinMatches + 1, s.RollingWinRate.Count);
+        Assert.Equal(60.0, s.RollingWinRate[0], 6); // 3 victoires sur les 5 premiers matchs
+        Assert.All(s.RollingKd, v => Assert.Equal(2.0, v, 6));
+        Assert.All(s.RollingBrDiff, v => Assert.Equal(0.3, v, 6));
+    }
+
+    [Theory]
+    [InlineData(0, 12, null, null, 0, 12)]
+    [InlineData(2, 3, null, null, 0, 3)]
+    [InlineData(0, 0.4, null, null, 0, 1)]
+    [InlineData(-0.5, 0.8, null, null, -0.5, 0.8)]
+    [InlineData(-0.5, -0.2, null, null, -0.5, 0)]
+    [InlineData(10, 40, 0.0, 100.0, 0, 100)]
+    public void TimeSeriesChart_ComputesTheValueRange(
+        double dataMin, double dataMax, double? fixedMin, double? fixedMax, double expMin, double expMax)
+    {
+        var (min, max) = WtReplayStats.Controls.TimeSeriesChart.ComputeRange(dataMin, dataMax, fixedMin, fixedMax);
+
+        Assert.Equal(expMin, min, 6);
+        Assert.Equal(expMax, max, 6);
+    }
+    [Fact]
+    public void DailyCounts_FillsEmptyDaysAndKeepsOnlyTheLastDays()
+    {
+        var days = new[]
+        {
+            new DateTime(2025, 6, 1, 9, 0, 0), new DateTime(2025, 6, 1, 21, 0, 0),
+            new DateTime(2025, 6, 4, 12, 0, 0),
+        };
+
+        var all = HistoryStats.DailyCounts(days, 60, out var first);
+        Assert.Equal(new DateTime(2025, 6, 1), first);
+        Assert.Equal(new double[] { 2, 0, 0, 1 }, all);
+
+        var last2 = HistoryStats.DailyCounts(days, 2, out var first2);
+        Assert.Equal(new DateTime(2025, 6, 3), first2);
+        Assert.Equal(new double[] { 0, 1 }, last2);
+
+        Assert.Empty(HistoryStats.DailyCounts(Array.Empty<DateTime>(), 60, out var none));
+        Assert.Null(none);
+    }
+
+    [Fact]
+    public void HistoryStats_BuildsBrAndActivitySeries()
+    {
+        var entries = new List<HistoryEntry>
+        {
+            new() { FileName = "b.wrpl", StartTimeUtcTicks = new DateTime(2025, 6, 2, 12, 0, 0, DateTimeKind.Utc).Ticks, MyBr = 6.3, EnemyBrAvg = 6.7 },
+            new() { FileName = "a.wrpl", StartTimeUtcTicks = new DateTime(2025, 6, 1, 12, 0, 0, DateTimeKind.Utc).Ticks, MyBr = 5.7, EnemyBrAvg = 5.3 },
+            new() { FileName = "c.wrpl", StartTimeUtcTicks = new DateTime(2025, 6, 3, 12, 0, 0, DateTimeKind.Utc).Ticks, MyBr = 6.3 },
+        };
+
+        var s = HistoryStats.Compute(entries);
+
+        Assert.Equal(new[] { 5.7, 6.3 }, s.MyBrSeries);
+        Assert.Equal(new[] { 5.3, 6.7 }, s.EnemyBrSeries);
+        Assert.Equal(3, s.DailyMatches.Sum(), 6);
+        Assert.NotNull(s.DailyFirstDay);
+    }
 }
